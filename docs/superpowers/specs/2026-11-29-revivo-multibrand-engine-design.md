@@ -1,6 +1,6 @@
 # Revivo v2 — Project #1: 12-Brand Rulebook + Engine (Design)
 
-Date: 2026-11-29 · Status: draft for approval
+Date: 2026-11-29 · Status: draft for approval (builder check done; user answered selection policy)
 Builds on: `2026-11-29-phone-doctor-design.md` (v1, Redmi-only, released as v0.1.0)
 
 ## Intent
@@ -43,7 +43,7 @@ iPhone.
 
 ## Anti-goals (failure even if it works)
 - One-click FIX touching anything not *Recommended*, or anything on the protected list.
-- Any removal that UNDO can't restore.
+- Any package removal or setting change that UNDO can't restore (deep-clean deletions are opt-in and confirmed instead).
 - Deleting user photos/media (deep clean only touches caches, logs, thumbnails, update APKs, leftovers).
 - The engine API reachable from another computer, or drivable by a web page in the browser.
 - Labelling a brand "tested" without a real-device run.
@@ -90,11 +90,39 @@ stays MIT) and runtime download of UAD-ng (legal grey area) were rejected.
 
 ### Engine (`revivo/engine/`, Python)
 - `detect(adb) -> DeviceInfo` (brand family or `unknown`, skin, versions, model, users present).
-- `select_packages(device, installed) -> {recommended, advanced}` — installed ∩ (brand-prefix
-  entries ∪ Google/Aosp/Misc/Carrier entries) ∪ overrides, minus protected; Expert/Unsafe dropped.
-- Unknown brand → generic lists only, clearly labelled.
+- `select_packages(device, installed) -> {ticked, unticked}` — follows the **selection policy** below.
+
+#### Selection policy (decided by the user)
+Candidates are always: installed for user 0, minus `protected.json`, minus Expert/Unsafe.
+| Brand status | Pre-ticked for one-click FIX | Shown unticked |
+|---|---|---|
+| `tested` (Redmi/HyperOS today) | **Exactly the brand's tested list in `overrides.json`** (the v1 list) | Every other UAD-ng Recommended/Advanced candidate |
+| `community` (other 11) | UAD-ng **Recommended** entries matching the **brand's own prefixes** + entries in the **Carrier** list | Recommended from Google/Aosp/Misc lists, and all Advanced |
+| `unknown` brand | nothing | Carrier + Google/Aosp/Misc Recommended/Advanced |
+- Before any FIX, a summary must be confirmed ("N apps will be removed, M restricted"), listing each app with its description.
+- Dependencies: a candidate whose UAD-ng `neededBy` names a package that is installed and **not**
+  being removed is never pre-ticked and carries a warning; ticking it also shows that warning.
+  Ticking a package does not auto-tick its `dependencies` (builder's call: keep it simple, warn instead).
+- Every UAD-ng pick is a removal (`pm uninstall -k --user 0`). Restrict-background exists only
+  via `overrides.json` entries (e.g. HyperOS Cleaner, Weather).
+- A package can match several brands' prefixes (OnePlus/Oppo share `com.oplus`/`com.coloros`;
+  Honor ships some `com.huawei`): it belongs to every brand that lists the prefix.
+- All actions act on **user 0 only**; other users (work profile, second space) are reported, never changed.
 - `plan(device, report) -> list[ProposedAction]`; `apply(actions, ...)`; `undo_all(...)` — the v1
   fix/undo logic generalised over the catalog, keeping the v1 safety behaviour.
+- **UNDO reads v1 backups** (`backups/fix-*.json`, kinds `uninstall`/`anim`/`appops`) unchanged:
+  the user's Redmi has an un-undone v1 backup. The v2 backup format is a superset of v1's.
+
+#### Deep clean (separate, opt-in button; never part of one-click FIX)
+File deletion can't be undone, so the "UNDO restores everything" rule covers packages and
+settings; deep clean instead shows sizes and asks for confirmation before deleting.
+- Allowed path kinds only: app caches (`/sdcard/Android/data/<pkg>/cache`), thumbnail folders
+  (`.thumbnails` under DCIM/Pictures/Movies), leftover `Android/data/<pkg>` of packages Revivo
+  removed, and brand paths listed in the brand profile.
+- HyperOS brand paths (used on the Redmi in v1): `Android/data/com.miui.gallery/files/gallery_disk_cache`,
+  `Android/data/com.xiaomi.discover/files/apk`, `MIUI/debug_log`.
+- **Never**: DCIM/Pictures/Movies/Download contents (other than `.thumbnails`), WhatsApp or any
+  `Android/media` folder, Documents, Music — user photos and media are protected.
 - `run_checks` unchanged in spirit; gains `device` info and brand quirk hints in the report.
 
 ### Local API (`revivo/api/`)
