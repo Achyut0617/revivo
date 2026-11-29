@@ -20,6 +20,7 @@ class Brand:
     quirks: list[dict]
     clean_paths: list[str]
     status: str
+    skin_prop_names: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass
@@ -66,7 +67,8 @@ def load_rulebook(root: Path | None = None) -> Rulebook:
             raise ValueError(f"brand {f.stem}: id '{d['id']}' does not match file name")
         brands[d["id"]] = Brand(d["id"], d["display_name"], [v.lower() for v in d["detect"]],
                                 d["skin"]["name"], d["skin"]["props"], d["package_prefixes"],
-                                d["quirks"], d["clean_paths"], d["status"])
+                                d["quirks"], d["clean_paths"], d["status"],
+                                d["skin"].get("prop_names", {}))
     prot = _load(root / "protected.json", sch / "protected.schema.json", "protected")
     rb = Rulebook(
         uad=_load(root / "uad_lists.json", None, "uad_lists"),

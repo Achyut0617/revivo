@@ -75,3 +75,13 @@ def test_detect_empty_getprop():
 def test_detect_survives_failed_commands():
     d = detect(FakeAdb({}), RB)
     assert d.brand_id == "unknown"
+
+
+def test_redmi_skin_is_hyperos():
+    d = detect(FakeAdb({"getprop": fixture("redmi"), "pm list users": USERS}), RB)
+    assert d.skin == "HyperOS"
+
+
+def test_poco_old_skin_is_miui():
+    d = detect(FakeAdb({"getprop": fixture("poco"), "pm list users": USERS}), RB)
+    assert d.skin == "MIUI"

@@ -37,3 +37,38 @@ def test_save(tmp_path):
 
 def test_bloat_unavailable():
     assert "Removable bloat: unavailable" in format_report({**BASE, "bloat_present": None})
+
+
+
+def dev(status, **kw):
+    d = {"brand_id": "x", "brand_raw": "", "manufacturer": "Xiaomi", "model": "21091116AI", "android": "13",
+         "skin": "HyperOS", "skin_version": "OS1.0.1.0.TGBINXM", "users": [0], "brand_name": "Xiaomi / Redmi / POCO",
+         "brand_status": status}
+    d.update(kw)
+    return BASE | {"device": d, "quirks": []}
+
+
+def test_phone_line_tested():
+    out = format_report(dev("tested"))
+    assert out.splitlines()[0] == "Phone: 21091116AI · Xiaomi · HyperOS OS1.0.1.0.TGBINXM · Android 13"
+    assert "Brand support" not in out
+
+
+def test_community_line():
+    out = format_report(dev("community", manufacturer="samsung", model="SM-A546E", skin="One UI", skin_version="60101"))
+    assert "Brand support: community-tested" in out.splitlines()[1]
+
+
+def test_unknown_line():
+    out = format_report(dev("unknown", manufacturer="Fairphone", model="FP4", skin="unknown", skin_version=""))
+    assert out.splitlines()[0] == "Phone: FP4 · Fairphone · Android 13"
+    assert "Brand support: unknown brand – generic lists only" in out
+
+
+def test_quirk_hints_listed():
+    r = dev("community") | {"quirks": ["Samsung Knox may block some removals."]}
+    assert "Tip: Samsung Knox may block some removals." in format_report(r)
+
+
+def test_report_without_device_still_works():
+    assert format_report(BASE).startswith("Score:")

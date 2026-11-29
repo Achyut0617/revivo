@@ -10,7 +10,10 @@
     "props": [
       "ro.vivo.os.version",
       "ro.vivo.os.build.display.id"
-    ]
+    ],
+    "prop_names": {
+      "ro.vivo.os.version": "Funtouch OS / OriginOS"
+    }
   },
   "package_prefixes": [
     "com.vivo",

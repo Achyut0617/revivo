@@ -43,6 +43,12 @@
             "type": "string",
             "minLength": 1
           }
+        },
+        "prop_names": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
         }
       }
     },

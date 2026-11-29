@@ -62,7 +62,9 @@ def detect(adb, rb: Rulebook) -> DeviceInfo:
     if bid != "unknown":
         b = rb.brands[bid]
         skin = b.skin_name
-        skin_version = next((props[k] for k in b.skin_props if props.get(k, "").strip()), "")
+        key = next((k for k in b.skin_props if props.get(k, "").strip()), None)
+        if key:
+            skin, skin_version = b.skin_prop_names.get(key, b.skin_name), props[key].strip()
     users = sorted({int(n) for n in _USER.findall(_shell(adb, "pm list users"))}) or [0]
     return DeviceInfo(bid, brand_raw, manufacturer, props.get("ro.product.model", ""),
                       props.get("ro.build.version.release", ""), skin, skin_version, users)

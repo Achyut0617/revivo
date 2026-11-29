@@ -11,7 +11,11 @@
     "props": [
       "ro.mi.os.version.incremental",
       "ro.miui.ui.version.name"
-    ]
+    ],
+    "prop_names": {
+      "ro.mi.os.version.incremental": "HyperOS",
+      "ro.miui.ui.version.name": "MIUI"
+    }
   },
   "package_prefixes": [
     "com.miui",

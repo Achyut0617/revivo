@@ -10,7 +10,11 @@
     "props": [
       "ro.build.version.opporom",
       "ro.build.version.realmeui"
-    ]
+    ],
+    "prop_names": {
+      "ro.build.version.opporom": "ColorOS",
+      "ro.build.version.realmeui": "Realme UI"
+    }
   },
   "package_prefixes": [
     "com.oppo",

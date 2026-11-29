@@ -128,7 +128,7 @@ class App:
 
     def do_check(self):
         self.log("Checking phone health...")
-        self.report = run_checks(self.adb, [e["package"] for e in self.bloat])
+        self.report = run_checks(self.adb, self.rb)
         text = format_report(self.report)
         path = save_report(text, self.base / "reports", "check")
         self.log("\n" + text + f"\n\nSaved: {path}")
@@ -159,7 +159,7 @@ class App:
         text = format_steps(results)
         path = save_report(text, self.base / "reports", "fix")
         self.log("\n" + text + f"\nSaved: {path}\n\nRe-checking...")
-        self.report = run_checks(self.adb, [e["package"] for e in self.bloat])
+        self.report = run_checks(self.adb, self.rb)
         self.log("\n" + format_report(self.report))
 
     def ask_undo(self):
