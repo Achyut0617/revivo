@@ -1,0 +1,9 @@
+tools/
+backups/
+reports/
+build/
+dist/
+*.spec
+__pycache__/
+.pytest_cache/
+.superpowers/
