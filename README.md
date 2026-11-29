@@ -1,4 +1,4 @@
-# Phone Doctor
+# Revivo — Phone Doctor
 
 One-click health **CHECK**, safe **FIX**, and full **UNDO** for a Redmi Note 11T 5G (HyperOS),
 from a Windows laptop over USB. No root, no bootloader unlock.
