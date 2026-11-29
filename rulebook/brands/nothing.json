@@ -1,0 +1,19 @@
+{
+  "id": "nothing",
+  "display_name": "Nothing",
+  "detect": [
+    "nothing"
+  ],
+  "skin": {
+    "name": "Nothing OS",
+    "props": [
+      "ro.build.nothing.version"
+    ]
+  },
+  "package_prefixes": [
+    "com.nothing"
+  ],
+  "quirks": [],
+  "clean_paths": [],
+  "status": "community"
+}

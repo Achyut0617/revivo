@@ -1,0 +1,33 @@
+{
+  "id": "xiaomi",
+  "display_name": "Xiaomi / Redmi / POCO",
+  "detect": [
+    "xiaomi",
+    "redmi",
+    "poco"
+  ],
+  "skin": {
+    "name": "HyperOS / MIUI",
+    "props": [
+      "ro.mi.os.version.incremental",
+      "ro.miui.ui.version.name"
+    ]
+  },
+  "package_prefixes": [
+    "com.miui",
+    "com.xiaomi",
+    "com.mi."
+  ],
+  "quirks": [
+    {
+      "id": "security_setting",
+      "hint": "Turn on 'USB debugging (Security settings)' in Developer options."
+    }
+  ],
+  "clean_paths": [
+    "/sdcard/Android/data/com.miui.gallery/files/gallery_disk_cache",
+    "/sdcard/Android/data/com.xiaomi.discover/files/apk",
+    "/sdcard/MIUI/debug_log"
+  ],
+  "status": "tested"
+}

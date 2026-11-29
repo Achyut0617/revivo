@@ -1,0 +1,21 @@
+{
+  "id": "honor",
+  "display_name": "Honor",
+  "detect": [
+    "honor"
+  ],
+  "skin": {
+    "name": "MagicOS",
+    "props": [
+      "ro.build.version.magic",
+      "ro.build.display.id"
+    ]
+  },
+  "package_prefixes": [
+    "com.hihonor",
+    "com.huawei"
+  ],
+  "quirks": [],
+  "clean_paths": [],
+  "status": "community"
+}

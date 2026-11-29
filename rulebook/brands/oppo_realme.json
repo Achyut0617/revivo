@@ -1,0 +1,25 @@
+{
+  "id": "oppo_realme",
+  "display_name": "Oppo / Realme",
+  "detect": [
+    "oppo",
+    "realme"
+  ],
+  "skin": {
+    "name": "ColorOS / Realme UI",
+    "props": [
+      "ro.build.version.opporom",
+      "ro.build.version.realmeui"
+    ]
+  },
+  "package_prefixes": [
+    "com.oppo",
+    "com.coloros",
+    "com.heytap",
+    "com.realme",
+    "com.oplus"
+  ],
+  "quirks": [],
+  "clean_paths": [],
+  "status": "community"
+}

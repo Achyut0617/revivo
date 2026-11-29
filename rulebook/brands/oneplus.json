@@ -1,0 +1,23 @@
+{
+  "id": "oneplus",
+  "display_name": "OnePlus",
+  "detect": [
+    "oneplus"
+  ],
+  "skin": {
+    "name": "OxygenOS",
+    "props": [
+      "ro.oxygen.version",
+      "ro.build.version.oplusrom"
+    ]
+  },
+  "package_prefixes": [
+    "com.oneplus",
+    "net.oneplus",
+    "com.oplus",
+    "com.coloros"
+  ],
+  "quirks": [],
+  "clean_paths": [],
+  "status": "community"
+}

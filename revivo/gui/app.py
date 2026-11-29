@@ -8,7 +8,7 @@ from pathlib import Path
 from tkinter import messagebox, scrolledtext
 
 from revivo.engine.adb import Adb, device_status, download_platform_tools, find_adb
-from phone_doctor.bloat import load_bloat
+from revivo.engine.rulebook import load_rulebook
 from revivo.engine.checks import run_checks
 from revivo.engine.fixes import run_fixes, undo_all
 from revivo.engine.report import format_report, format_steps, save_report
@@ -27,7 +27,9 @@ class App:
         self.adb: Adb | None = None
         self.report: dict | None = None
         self.busy = False
-        self.bloat = load_bloat()
+        x = load_rulebook().overrides["brands"]["xiaomi"]  # interim until Task 9 checklist
+        self.bloat = [{"package": p, "action": "remove"} for p in x["remove"]] + \
+                     [{"package": p, "action": "restrict"} for p in x["restrict"]]
 
         root.title("Phone Doctor — Redmi Note 11T 5G")
         root.geometry("680x580")
