@@ -1,17 +1,21 @@
-"""Tkinter GUI: CHECK / FIX / UNDO."""
+"""Tkinter GUI: CHECK / FIX (checklist) / UNDO / DEEP CLEAN, for any supported brand."""
 from __future__ import annotations
 
 import sys
 import threading
 import tkinter as tk
+from dataclasses import fields
 from pathlib import Path
 from tkinter import messagebox, scrolledtext
 
 from revivo.engine.adb import Adb, device_status, download_platform_tools, find_adb
-from revivo.engine.rulebook import load_rulebook
 from revivo.engine.checks import run_checks
-from revivo.engine.fixes import FixPlan, run_fixes, undo_all
-from revivo.engine.report import format_report, format_steps, save_report
+from revivo.engine.deepclean import clean, removed_packages, scan
+from revivo.engine.detect import DeviceInfo
+from revivo.engine.fixes import BLOCKED_HINT, FixPlan, plan_from_selection, run_fixes, undo_all
+from revivo.engine.report import device_lines, format_report, format_steps, save_report
+from revivo.engine.rulebook import load_rulebook
+from revivo.engine.selection import Selection, select_packages
 
 
 def app_base() -> Path:
@@ -20,20 +24,54 @@ def app_base() -> Path:
     return Path(__file__).resolve().parent.parent.parent
 
 
+def fix_summary(plan: FixPlan) -> str:
+    n = len(plan.remove)
+    return f"{n} app{'' if n == 1 else 's'} will be removed, {len(plan.restrict)} restricted"
+
+
+def size_text(kb: int) -> str:
+    if kb >= 1024 * 1024:
+        return f"{kb / 1024 / 1024:.2f} GB"
+    if kb >= 1024:
+        return f"{kb / 1024:.1f} MB"
+    return f"{kb} KB"
+
+
+def device_from_report(report: dict) -> DeviceInfo:
+    d = report["device"]
+    return DeviceInfo(**{f.name: d[f.name] for f in fields(DeviceInfo)})
+
+
+def scroll_list(parent) -> tk.Frame:
+    """A vertically scrollable frame inside `parent`; returns the inner frame to pack rows into."""
+    canvas = tk.Canvas(parent, highlightthickness=0)
+    bar = tk.Scrollbar(parent, orient="vertical", command=canvas.yview)
+    inner = tk.Frame(canvas)
+    inner.bind("<Configure>", lambda e: canvas.configure(scrollregion=canvas.bbox("all")))
+    canvas.create_window((0, 0), window=inner, anchor="nw")
+    canvas.configure(yscrollcommand=bar.set)
+    canvas.bind("<Enter>", lambda e: canvas.bind_all(
+        "<MouseWheel>", lambda ev: canvas.yview_scroll(int(-ev.delta / 120), "units")))
+    canvas.bind("<Leave>", lambda e: canvas.unbind_all("<MouseWheel>"))
+    canvas.pack(side="left", fill="both", expand=True)
+    bar.pack(side="right", fill="y")
+    return inner
+
+
 class App:
     def __init__(self, root: tk.Tk):
         self.root = root
         self.base = app_base()
         self.adb: Adb | None = None
         self.report: dict | None = None
+        self.selection: Selection | None = None
+        self.clean_items = []
+        self.clean_ctx = (None, set())
         self.busy = False
         self.rb = load_rulebook()
-        x = self.rb.overrides["brands"]["xiaomi"]  # interim until Task 9 checklist
-        self.bloat = [{"package": p, "action": "remove"} for p in x["remove"]] + \
-                     [{"package": p, "action": "restrict"} for p in x["restrict"]]
 
-        root.title("Phone Doctor — Redmi Note 11T 5G")
-        root.geometry("680x580")
+        root.title("Revivo — Phone Doctor")
+        root.geometry("760x600")
         top = tk.Frame(root)
         top.pack(fill="x", padx=10, pady=8)
         self.status = tk.Label(top, text="Starting...", anchor="w", font=("Segoe UI", 10, "bold"))
@@ -47,6 +85,8 @@ class App:
             tk.Button(bar, text="🔍 CHECK", command=lambda: self.start(self.do_check), **style),
             tk.Button(bar, text="🛠 FIX", command=self.ask_fix, **style),
             tk.Button(bar, text="↩ UNDO", command=self.ask_undo, **style),
+            tk.Button(bar, text="🧹 DEEP CLEAN", command=lambda: self.start(self.do_scan, then=self.ask_clean),
+                      **style),
         ]
         for b in self.btns:
             b.pack(side="left", padx=6, pady=6)
@@ -99,6 +139,7 @@ class App:
             return
         serial, msg = device_status(self.adb.devices())
         self.adb.serial = serial
+        self.report, self.selection = None, None
         self.status.configure(text=("● " if serial else "○ ") + msg,
                               fg="#1a7f37" if serial else "#b42318")
         self.set_buttons()
@@ -129,41 +170,158 @@ class App:
     def do_check(self):
         self.log("Checking phone health...")
         self.report = run_checks(self.adb, self.rb)
+        self.selection = None
+        if self.report.get("bloat_present") is not None:
+            self.selection = select_packages(self.rb, device_from_report(self.report), self.report["installed"])
+        phone = device_lines(self.report)[0]
+        self.root.after(0, lambda: self.status.configure(text="● " + phone, fg="#1a7f37"))
         text = format_report(self.report)
         path = save_report(text, self.base / "reports", "check")
         self.log("\n" + text + f"\n\nSaved: {path}")
 
+    def blocked_hint(self) -> str:
+        brand = self.rb.brands.get((self.report or {}).get("device", {}).get("brand_id", ""))
+        return " ".join(q["hint"] for q in brand.quirks) if brand and brand.quirks else BLOCKED_HINT
+
+    # ---------- fix ----------
     def ask_fix(self):
         if self.report is None:  # check on the worker thread, then come back here
             self.start(self.do_check, then=self.ask_fix)
             return
-        if self.report.get("bloat_present") is None:
-            messagebox.showwarning("Phone Doctor", "Couldn't read the app list. Reconnect the phone and run CHECK.")
+        if self.selection is None:
+            messagebox.showwarning("Revivo", "Couldn't read the app list. Reconnect the phone and run CHECK.")
             self.report = None
             return
-        have = set(self.report["installed"])
-        rem = [e["package"] for e in self.bloat if e["action"] == "remove" and e["package"] in have]
-        res = [e["package"] for e in self.bloat if e["action"] == "restrict" and e["package"] in have]
-        msg = (f"Remove {len(rem)} apps:\n  " + "\n  ".join(rem or ["(none)"]) +
-               f"\n\nStop in background ({len(res)}):\n  " + "\n  ".join(res or ["(none)"]) +
-               "\n\nAlso: animations 0.5x, clear caches, storage trim, recompile apps."
-               "\n\nAll changes can be undone with UNDO. Compiling apps can take 10–20 minutes.")
-        if messagebox.askyesno("Apply fixes?", msg):
-            self.start(self.do_fix)
+        sel = self.selection
+        win = tk.Toplevel(self.root)
+        win.title("Choose what FIX changes")
+        win.geometry("720x520")
+        win.transient(self.root)
+        win.grab_set()
+        tk.Label(win, anchor="w", justify="left", wraplength=690, text=(
+            "Ticked = recommended for this phone. Unticked = optional: tick only if you are sure you "
+            "don't use it. Every app change can be undone with UNDO.")).pack(fill="x", padx=10, pady=(8, 4))
+        summary = tk.Label(win, anchor="w", font=("Segoe UI", 10, "bold"))
+        frame = tk.Frame(win)
+        frame.pack(fill="both", expand=True, padx=10)
+        inner = scroll_list(frame)
+        vars_: dict[str, tk.BooleanVar] = {}
 
-    def do_fix(self):
-        have = set(self.report["installed"])
-        plan = FixPlan([e["package"] for e in self.bloat if e["action"] == "remove" and e["package"] in have],
-                       [e["package"] for e in self.bloat if e["action"] == "restrict" and e["package"] in have])
-        results = run_fixes(self.adb, self.rb, plan, self.base / "backups", progress=self.log)
+        def chosen() -> FixPlan:
+            return plan_from_selection(sel, {p for p, v in vars_.items() if v.get()})
+
+        def refresh():
+            summary.configure(text=fix_summary(chosen()) +
+                              " · plus animations 0.5x, clear caches, storage trim, recompile apps")
+
+        def on_tick(c, var):
+            if var.get() and c.warning:
+                messagebox.showwarning("Careful", f"{c.package}\n\n{c.warning}", parent=win)
+            refresh()
+
+        def section(title, cands, ticked):
+            tk.Label(inner, text=title, font=("Segoe UI", 10, "bold"), anchor="w").pack(fill="x", pady=(6, 0))
+            if not cands:
+                tk.Label(inner, text="  (none)", anchor="w").pack(fill="x")
+            for c in cands:
+                var = tk.BooleanVar(value=ticked)
+                vars_[c.package] = var
+                verb = "Stop in background" if c.action == "restrict" else "Remove"
+                desc = (c.description or "")[:90]
+                label = f"{verb}: {c.package}" + (f"  — {desc}" if desc else "") + ("   ⚠" if c.warning else "")
+                tk.Checkbutton(inner, text=label, variable=var, anchor="w", justify="left",
+                               command=lambda c=c, var=var: on_tick(c, var)).pack(fill="x")
+
+        section(f"Recommended ({len(sel.ticked)})", sel.ticked, True)
+        section(f"Optional ({len(sel.unticked)})", sel.unticked, False)
+        summary.pack(fill="x", padx=10, pady=4)
+        refresh()
+        btns = tk.Frame(win)
+        btns.pack(fill="x", padx=10, pady=(0, 10))
+
+        def apply():
+            plan = chosen()
+            lines = [f"Remove: {p}" for p in plan.remove] + [f"Stop in background: {p}" for p in plan.restrict]
+            msg = (fix_summary(plan) + ".\n\n" + "\n".join(lines[:25] or ["(no apps)"]) +
+                   ("\n..." if len(lines) > 25 else "") +
+                   "\n\nAlso: animations 0.5x, clear caches, storage trim, recompile apps (10-20 min)."
+                   "\nAll app and setting changes can be undone with UNDO.")
+            if messagebox.askyesno("Apply fixes?", msg, parent=win):
+                win.destroy()
+                self.start(lambda: self.do_fix(plan))
+
+        tk.Button(btns, text="Apply", width=12, command=apply).pack(side="right", padx=4)
+        tk.Button(btns, text="Cancel", width=12, command=win.destroy).pack(side="right")
+
+    def do_fix(self, plan: FixPlan):
+        results = run_fixes(self.adb, self.rb, plan, self.base / "backups", self.blocked_hint(), self.log)
         text = format_steps(results)
         path = save_report(text, self.base / "reports", "fix")
         self.log("\n" + text + f"\nSaved: {path}\n\nRe-checking...")
-        self.report = run_checks(self.adb, self.rb)
-        self.log("\n" + format_report(self.report))
+        self.do_check()
 
+    # ---------- deep clean ----------
+    def do_scan(self):
+        self.log("Looking for caches, thumbnails and leftovers (photos and media are never touched)...")
+        if self.report is None:
+            self.report = run_checks(self.adb, self.rb)
+        brand = self.rb.brands.get(self.report["device"]["brand_id"])
+        removed = removed_packages(self.base / "backups")
+        self.clean_ctx = (brand, removed)
+        self.clean_items = scan(self.adb, brand, removed)
+        self.log(f"Found {len(self.clean_items)} items, {size_text(sum(i.kb for i in self.clean_items))} in total.")
+
+    def ask_clean(self):
+        items = self.clean_items
+        if not items:
+            messagebox.showinfo("Deep clean", "Nothing to clean.")
+            return
+        brand, removed = self.clean_ctx
+        win = tk.Toplevel(self.root)
+        win.title("Deep clean")
+        win.geometry("720x480")
+        win.transient(self.root)
+        win.grab_set()
+        tk.Label(win, anchor="w", justify="left", wraplength=690, text=(
+            "These are caches, thumbnails, logs and leftovers of removed apps. Your photos, videos, "
+            "WhatsApp media, downloads and documents are never included.")).pack(fill="x", padx=10, pady=8)
+        frame = tk.Frame(win)
+        frame.pack(fill="both", expand=True, padx=10)
+        inner = scroll_list(frame)
+        rows = []
+        for it in items:
+            var = tk.BooleanVar(value=True)
+            rows.append((it, var))
+            tk.Checkbutton(inner, text=f"{size_text(it.kb):>10}  [{it.kind}]  {it.path}", variable=var,
+                           anchor="w", font=("Consolas", 9)).pack(fill="x")
+        btns = tk.Frame(win)
+        btns.pack(fill="x", padx=10, pady=10)
+
+        def go():
+            chosen = [it for it, v in rows if v.get()]
+            if not chosen:
+                return
+            total = size_text(sum(i.kb for i in chosen))
+            if messagebox.askyesno("Delete?", f"Delete {len(chosen)} items ({total})?\n\n"
+                                   "Deleted files can't be restored (UNDO does not cover deep clean).",
+                                   parent=win):
+                win.destroy()
+                paths = list(brand.clean_paths) if brand else []
+                self.start(lambda: self.do_clean(chosen, removed, paths))
+
+        tk.Button(btns, text="Delete selected", width=16, command=go).pack(side="right", padx=4)
+        tk.Button(btns, text="Cancel", width=12, command=win.destroy).pack(side="right")
+
+    def do_clean(self, items, removed, brand_paths):
+        results = clean(self.adb, items, removed, brand_paths, self.log)
+        text = format_steps(results)
+        path = save_report(text, self.base / "reports", "deepclean")
+        self.log("\n" + text + f"\nSaved: {path}")
+        self.report = None
+
+    # ---------- undo ----------
     def ask_undo(self):
-        if messagebox.askyesno("Undo?", "Restore every app and setting Phone Doctor changed?"):
+        if messagebox.askyesno("Undo?", "Restore every app and setting Revivo changed?"):
             self.start(self.do_undo)
 
     def do_undo(self):
