@@ -20,7 +20,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from revivo.engine.checks import run_checks
-from revivo.engine.deepclean import CleanItem, clean, is_allowed_path, removed_packages, scan
+from revivo.engine.deepclean import CleanItem, clean, gone_packages, is_allowed_path, removed_packages, scan
 from revivo.engine.detect import detect
 from revivo.engine.fixes import BLOCKED_HINT, FixPlan, run_fixes, undo_all
 from revivo.engine.rulebook import Rulebook
@@ -161,7 +161,7 @@ def create_app(adb_provider: Callable[[], object | None], rb: Rulebook, base_dir
             return _err(409, NO_PHONE)
         brand = brand_of(adb)
         brand_paths = list(brand.clean_paths) if brand else []
-        removed = removed_packages(backups)
+        removed = gone_packages(adb, removed_packages(backups))  # same rule as scan()
         bad = [p for p in body.paths if not is_allowed_path(p, removed, brand_paths)]
         if bad:
             return _err(400, "Not allowed to delete: " + ", ".join(bad))

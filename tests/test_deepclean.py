@@ -109,3 +109,12 @@ def test_removed_packages_from_backups(tmp_path):
 
 def test_removed_packages_no_dir(tmp_path):
     assert removed_packages(tmp_path / "missing") == set()
+
+
+@pytest.mark.parametrize("p", [
+    "/sdcard/dcim/Camera", "/sdcard/Dcim/Camera", "/sdcard/WhatsApp/Media", "/sdcard/whatsapp",
+    "/sdcard/Android/data", "/sdcard/Android", "/sdcard/Android/obb", "/sdcard/Android/obb/com.game",
+    "/sdcard/download", "/sdcard/ANDROID/MEDIA/com.whatsapp",
+])
+def test_brand_path_cannot_reach_protected_any_case(p):   # final review I-1
+    assert not is_allowed_path(p, set(), [p])

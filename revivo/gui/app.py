@@ -10,7 +10,7 @@ from tkinter import messagebox, scrolledtext
 
 from revivo.engine.adb import Adb, device_status, download_platform_tools, find_adb
 from revivo.engine.checks import run_checks
-from revivo.engine.deepclean import clean, removed_packages, scan
+from revivo.engine.deepclean import clean, gone_packages, removed_packages, scan
 from revivo.engine.detect import DeviceInfo
 from revivo.engine.fixes import BLOCKED_HINT, FixPlan, plan_from_selection, run_fixes, undo_all
 from revivo.engine.report import device_lines, format_report, format_steps, save_report
@@ -266,7 +266,7 @@ class App:
         if self.report is None:
             self.report = run_checks(self.adb, self.rb)
         brand = self.rb.brands.get(self.report["device"]["brand_id"])
-        removed = removed_packages(self.base / "backups")
+        removed = gone_packages(self.adb, removed_packages(self.base / "backups"))
         self.clean_ctx = (brand, removed)
         self.clean_items = scan(self.adb, brand, removed)
         self.log(f"Found {len(self.clean_items)} items, {size_text(sum(i.kb for i in self.clean_items))} in total.")

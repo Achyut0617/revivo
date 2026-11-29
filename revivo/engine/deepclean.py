@@ -19,8 +19,10 @@ _PKG = r"[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+"
 _CACHE = re.compile(rf"^/sdcard/Android/data/({_PKG})/cache$")
 _DATA = re.compile(rf"^/sdcard/Android/data/({_PKG})$")
 _THUMBS = re.compile(r"^/sdcard/(DCIM|Pictures|Movies)/\.thumbnails$")
-_NEVER = ("/sdcard/DCIM", "/sdcard/Pictures", "/sdcard/Movies", "/sdcard/Download",
-          "/sdcard/Documents", "/sdcard/Music", "/sdcard/Android/media")
+# Compared case-insensitively: Android shared storage ignores case (/sdcard/dcim == /sdcard/DCIM).
+_NEVER = ("/sdcard/dcim", "/sdcard/pictures", "/sdcard/movies", "/sdcard/download", "/sdcard/documents",
+          "/sdcard/music", "/sdcard/android/media", "/sdcard/android/obb", "/sdcard/whatsapp")
+_NOT_BRAND = ("/sdcard/android", "/sdcard/android/data")  # whole folders of every app's data
 
 
 @dataclass
@@ -46,14 +48,16 @@ def path_kind(path: str, removed: set[str], brand_paths: list[str]) -> str | Non
         return None
     if _THUMBS.match(norm):
         return "thumbnails"
-    if any(_under(norm, root) for root in _NEVER):
+    low = norm.lower()
+    if any(_under(low, root) for root in _NEVER):
         return None
     if _CACHE.match(norm):
         return "cache"
     m = _DATA.match(norm)
     if m and m.group(1) in removed:
         return "leftover"
-    if norm in {posixpath.normpath(b) for b in brand_paths} and norm.count("/") >= 3:
+    if (norm in {posixpath.normpath(b) for b in brand_paths} and norm.count("/") >= 3
+            and low not in _NOT_BRAND and not any(_under(root, low) for root in _NEVER)):
         return "brand"
     return None
 
@@ -83,10 +87,21 @@ def _out(adb, cmd: str, timeout: int = 120) -> str:
     return res.out if res.ok else ""
 
 
+def gone_packages(adb, removed: set[str]) -> set[str]:
+    """Removed packages that are still not installed: a restored app's data is live data, not a leftover."""
+    res = None
+    try:
+        res = adb.shell("pm list packages --user 0")
+    except Exception:
+        pass
+    if res is None or not res.ok:
+        return set()  # can't tell what is installed: treat nothing as a leftover
+    installed = {line[8:].strip() for line in res.out.splitlines() if line.startswith("package:")}
+    return {p for p in removed if p not in installed}
+
+
 def scan(adb, brand, removed: set[str]) -> list[CleanItem]:
-    installed = {line[8:].strip() for line in _out(adb, "pm list packages --user 0").splitlines()
-                 if line.startswith("package:")}
-    gone = {p for p in removed if p not in installed}  # a restored app's data is not a leftover
+    gone = gone_packages(adb, removed)
     brand_paths = list(brand.clean_paths) if brand else []
     targets = ["/sdcard/Android/data/*/cache", "/sdcard/DCIM/.thumbnails", "/sdcard/Pictures/.thumbnails",
                "/sdcard/Movies/.thumbnails"]

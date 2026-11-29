@@ -175,3 +175,19 @@ def test_reports(setup):
     (tmp / "reports").mkdir()
     (tmp / "reports" / "20261129-120000-check.txt").write_text("x")
     assert client.get("/reports", headers=H).json() == ["20261129-120000-check.txt"]
+
+
+def test_deepclean_refuses_leftover_of_restored_app(setup):   # final review I-2
+    client, state, tmp = setup
+    log = BackupLog(tmp / "backups")
+    log.record("uninstall", "com.miui.msa.global", None)   # in backups, but installed again on the phone
+    r = client.post("/deepclean/clean", json={"paths": ["/sdcard/Android/data/com.miui.msa.global"]}, headers=H)
+    assert r.status_code == 400 and not any(c.startswith("rm") for c in state["adb"].calls)
+
+
+def test_deepclean_allows_leftover_of_gone_app(setup):
+    client, state, tmp = setup
+    BackupLog(tmp / "backups").record("uninstall", "com.miui.analytics", None)
+    j = wait(client, client.post("/deepclean/clean", json={"paths": ["/sdcard/Android/data/com.miui.analytics"]},
+                                 headers=H).json()["job"])
+    assert j["status"] == "done" and "rm -rf '/sdcard/Android/data/com.miui.analytics'" in state["adb"].calls
