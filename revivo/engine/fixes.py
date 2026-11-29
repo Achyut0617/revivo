@@ -1,13 +1,13 @@
-"""One-click fixes (logged before applying) and full undo."""
+"""Catalog-driven fixes (logged before applying) and full undo (reads v1 backups too)."""
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from .backup import BackupLog, mark_undone, pending_backups, write_entries
-from .checks import ANIM_KEYS
 
+DEFAULT_ACTIONS = ("anim_half", "trim_caches", "fstrim", "recompile")
 BLOCKED_HINT = "Turn on 'USB debugging (Security settings)' in Developer options, then try again."
 
 
@@ -27,60 +27,79 @@ def classify(res, success_marker: str | None = None) -> str:
     return "failed"
 
 
-def _step(adb, name, cmd, marker=None, timeout=60) -> StepResult:
+def _step(adb, name, cmd, marker=None, timeout=60, hint=BLOCKED_HINT) -> StepResult:
     try:
         res = adb.shell(cmd, timeout=timeout)
         status = classify(res, marker)
-        detail = BLOCKED_HINT if status == "blocked" else (res.out[:200] or "done")
+        detail = hint if status == "blocked" else (res.out[:200] or "done")
     except Exception as e:  # one failing step never stops the others
         status, detail = "failed", str(e)
     return StepResult(name, status, detail)
 
 
-def run_fixes(adb, bloat: list[dict], installed: list[str], backup_dir: Path,
+@dataclass
+class FixPlan:
+    remove: list[str]
+    restrict: list[str]
+    actions: list[str] = field(default_factory=lambda: list(DEFAULT_ACTIONS))
+
+
+def plan_from_selection(sel, ticked: set[str] | None = None) -> FixPlan:
+    """Only packages offered by the selection can be planned; anything else is ignored."""
+    cands = sel.ticked + sel.unticked
+    chosen = {c.package for c in sel.ticked} if ticked is None else set(ticked)
+    remove = sorted(c.package for c in cands if c.package in chosen and c.action == "remove")
+    restrict = sorted(c.package for c in cands if c.package in chosen and c.action == "restrict")
+    return FixPlan(remove, restrict, list(DEFAULT_ACTIONS))
+
+
+def run_fixes(adb, rb, plan: FixPlan, backup_dir: Path, blocked_hint: str = BLOCKED_HINT,
               progress=lambda msg: None) -> list[StepResult]:
+    acts = rb.actions
     log = BackupLog(backup_dir)
-    have = set(installed)
     results: list[StepResult] = []
 
     def do(name, cmd, marker=None, timeout=60):
         progress(name + " ...")
-        r = _step(adb, name, cmd, marker, timeout)
+        r = _step(adb, name, cmd, marker, timeout, blocked_hint)
         results.append(r)
         progress(f"  {r.status}")
 
-    for key in ANIM_KEYS:
-        try:
-            res = adb.shell(f"settings get global {key}")
-        except Exception as e:
-            res = None
-            err = str(e)
-        if res is None or not res.ok:
-            results.append(StepResult(f"Animation {key}", "failed",
-                                      f"Could not read current value: {res.out if res else err}"))
-            continue
-        old = res.out.strip()
-        log.record("anim", key, None if old in ("", "null") else old)
-        do(f"Animation {key} -> 0.5", f"settings put global {key} 0.5")
+    if "anim_half" in plan.actions:
+        a = acts["anim_half"]
+        for key in a["keys"]:
+            try:
+                res = adb.shell(f"settings get global {key}")
+                err = ""
+            except Exception as e:
+                res, err = None, str(e)
+            if res is None or not res.ok:
+                results.append(StepResult(f"Animation {key}", "failed",
+                                          f"Could not read current value: {res.out if res else err}"))
+                continue
+            old = res.out.strip()
+            log.record("anim", key, None if old in ("", "null") else old)
+            do(f"Animation {key} -> {a['value']}", a["command"].format(key=key, value=a["value"]),
+               timeout=a["timeout"])
 
-    for e in bloat:
-        pkg = e["package"]
-        if pkg not in have:
-            continue
-        if e["action"] == "remove":
-            log.record("uninstall", pkg, None)
-            do(f"Remove {pkg}", f"pm uninstall -k --user 0 {pkg}", "Success")
-        else:
-            log.record("appops", pkg, None)
-            do(f"Restrict background {pkg}", f"cmd appops set {pkg} RUN_ANY_IN_BACKGROUND ignore")
+    rm, rs = acts["remove"], acts["restrict"]
+    for pkg in plan.remove:
+        log.record("uninstall", pkg, None)
+        do(f"Remove {pkg}", rm["command"].format(pkg=pkg), rm.get("success"), rm["timeout"])
+    for pkg in plan.restrict:
+        log.record("appops", pkg, None)
+        do(f"Restrict background {pkg}", rs["command"].format(pkg=pkg), rs.get("success"), rs["timeout"])
 
-    do("Clear app caches", "pm trim-caches 999G")
-    do("Storage trim (fstrim)", "sm fstrim", timeout=300)
-    do("Recompile apps (takes 10-20 min)", "cmd package compile -m speed-profile -a", timeout=1800)
+    for aid in plan.actions:
+        a = acts.get(aid)
+        if a is None or a["kind"] != "shell":
+            continue
+        do(a["title"], a["command"], a.get("success"), a["timeout"])
     return results
 
 
-def undo_all(adb, backup_dir: Path, progress=lambda msg: None) -> list[StepResult]:
+def undo_all(adb, rb, backup_dir: Path, progress=lambda msg: None) -> list[StepResult]:
+    acts = rb.actions
     files = pending_backups(backup_dir)
     if not files:
         return [StepResult("Undo", "skipped", "Nothing to undo.")]
@@ -95,12 +114,15 @@ def undo_all(adb, backup_dir: Path, progress=lambda msg: None) -> list[StepResul
         for e in reversed(entries):
             kind, target, old = e["kind"], e["target"], e["old"]
             if kind == "uninstall":
-                name, cmd, marker = f"Restore {target}", f"cmd package install-existing {target}", "installed"
+                name, marker = f"Restore {target}", acts["remove"].get("undo_success")
+                cmd = acts["remove"]["undo"].format(pkg=target)
             elif kind == "anim":
                 name, marker = f"Animation {target} -> {old or 'default'}", None
-                cmd = f"settings put global {target} {old}" if old else f"settings delete global {target}"
+                cmd = (acts["anim_half"]["undo"].format(key=target, old=old) if old
+                       else f"settings delete global {target}")
             else:
-                name, cmd, marker = f"Allow background {target}", f"cmd appops set {target} RUN_ANY_IN_BACKGROUND allow", None
+                name, marker = f"Allow background {target}", None
+                cmd = acts["restrict"]["undo"].format(pkg=target)
             progress(name + " ...")
             r = _step(adb, name, cmd, marker)
             results.append(r)

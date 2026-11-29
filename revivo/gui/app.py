@@ -10,7 +10,7 @@ from tkinter import messagebox, scrolledtext
 from revivo.engine.adb import Adb, device_status, download_platform_tools, find_adb
 from revivo.engine.rulebook import load_rulebook
 from revivo.engine.checks import run_checks
-from revivo.engine.fixes import run_fixes, undo_all
+from revivo.engine.fixes import FixPlan, run_fixes, undo_all
 from revivo.engine.report import format_report, format_steps, save_report
 
 
@@ -27,7 +27,8 @@ class App:
         self.adb: Adb | None = None
         self.report: dict | None = None
         self.busy = False
-        x = load_rulebook().overrides["brands"]["xiaomi"]  # interim until Task 9 checklist
+        self.rb = load_rulebook()
+        x = self.rb.overrides["brands"]["xiaomi"]  # interim until Task 9 checklist
         self.bloat = [{"package": p, "action": "remove"} for p in x["remove"]] + \
                      [{"package": p, "action": "restrict"} for p in x["restrict"]]
 
@@ -151,8 +152,10 @@ class App:
             self.start(self.do_fix)
 
     def do_fix(self):
-        installed = self.report["installed"]
-        results = run_fixes(self.adb, self.bloat, installed, self.base / "backups", self.log)
+        have = set(self.report["installed"])
+        plan = FixPlan([e["package"] for e in self.bloat if e["action"] == "remove" and e["package"] in have],
+                       [e["package"] for e in self.bloat if e["action"] == "restrict" and e["package"] in have])
+        results = run_fixes(self.adb, self.rb, plan, self.base / "backups", progress=self.log)
         text = format_steps(results)
         path = save_report(text, self.base / "reports", "fix")
         self.log("\n" + text + f"\nSaved: {path}\n\nRe-checking...")
@@ -164,7 +167,7 @@ class App:
             self.start(self.do_undo)
 
     def do_undo(self):
-        results = undo_all(self.adb, self.base / "backups", self.log)
+        results = undo_all(self.adb, self.rb, self.base / "backups", self.log)
         self.log("\n" + format_steps(results))
         self.report = None
 
