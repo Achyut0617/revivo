@@ -36,4 +36,13 @@ Camera quality (planned next), OS rollback, root-only tweaks. Software can't fix
 `python -m pytest -q` · build: `.venv/Scripts/python -m PyInstaller --onefile --windowed --name PhoneDoctor --add-data "phone_doctor/bloat_hyperos.json;phone_doctor" run.py`
 
 ## License
-MIT, see [LICENSE](LICENSE).
+GPL-3.0, see [LICENSE](LICENSE). (Release v0.1.0 was published under MIT.)
+
+v2 uses the package lists of [Universal Android Debloater Next Generation](https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation) (GPL-3.0).
+
+## Roadmap (v2)
+1. 12-brand rulebook + engine (in design: `docs/superpowers/specs/2026-11-29-revivo-multibrand-engine-design.md`)
+2. Local AI layer: finds problems and ranks safe fixes on the user's own device
+3. Rust + Tauri desktop app (Windows / Mac / Linux)
+4. Kotlin on-phone app (Shizuku)
+5. Laptop and network features
