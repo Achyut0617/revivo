@@ -19,7 +19,7 @@ def _int(s):
 def parse_df(text: str):
     for line in text.splitlines():
         parts = line.split()
-        if len(parts) >= 6 and parts[-1] == "/data":
+        if len(parts) >= 6 and (parts[-1] == "/data" or parts[-1].startswith("/data/")):
             total, used = _int(parts[1]), _int(parts[2])
             if total and used is not None:
                 return used, total
@@ -98,7 +98,7 @@ def run_checks(adb, bloat_pkgs: list[str]) -> dict:
     df = parse_df(sh("df -k /data"))
     mem = parse_meminfo(sh("cat /proc/meminfo"))
     full, design = adb.shell(f"cat {_BATT}charge_full"), adb.shell(f"cat {_BATT}charge_full_design")
-    installed = [l.split(":", 1)[1].strip() for l in sh("pm list packages").splitlines()
+    installed = [l.split(":", 1)[1].strip() for l in sh("pm list packages --user 0").splitlines()
                  if l.startswith("package:")]
     r = {
         "storage_used_kb": df[0] if df else None,

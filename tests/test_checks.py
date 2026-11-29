@@ -51,3 +51,17 @@ def test_run_checks_disconnected_raises():
     fake = FakeAdb({"echo ok": CmdResult(False, "adb.exe: no devices/emulators found")})
     with pytest.raises(RuntimeError, match="not connected"):
         run_checks(fake, [])
+
+
+def test_parse_df_hyperos_mount():
+    t = ("Filesystem       1K-blocks     Used Available Use% Mounted on\n"
+         "/dev/block/dm-41  49813472 48603648   1112676  98% /data/user/0")
+    assert parse_df(t) == (48603648, 49813472)
+
+
+def test_run_checks_lists_user0_only():
+    fake = FakeAdb({"echo ok": "ok", "pm list packages --user 0": "package:com.miui.msa.global",
+                    "pm list packages": CmdResult(False, "SecurityException: Shell does not have permission to access user 10"),
+                    "": ""})
+    r = run_checks(fake, ["com.miui.msa.global"])
+    assert r["bloat_present"] == ["com.miui.msa.global"]
