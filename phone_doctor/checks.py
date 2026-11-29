@@ -91,6 +91,9 @@ def compute_score(r: dict) -> int:
 
 
 def run_checks(adb, bloat_pkgs: list[str]) -> dict:
+    probe = adb.shell("echo ok")
+    if not probe.ok or probe.out.strip() != "ok":
+        raise RuntimeError(f"Phone not connected or not ready: {probe.out}")
     sh = lambda c: adb.shell(c).out
     df = parse_df(sh("df -k /data"))
     mem = parse_meminfo(sh("cat /proc/meminfo"))

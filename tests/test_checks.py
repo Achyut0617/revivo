@@ -34,7 +34,7 @@ def test_score_all_unknown():
 
 
 def test_run_checks_with_fake():
-    fake = FakeAdb({"df -k /data": DF, "cat /proc/meminfo": "MemTotal: 100 kB\nMemAvailable: 50 kB",
+    fake = FakeAdb({"echo ok": "ok", "df -k /data": DF, "cat /proc/meminfo": "MemTotal: 100 kB\nMemAvailable: 50 kB",
                     "dumpsys battery": "level: 50\nhealth: 2\ntemperature: 300",
                     "cat /sys/class/power_supply": CmdResult(False, "Permission denied"),
                     "dumpsys thermalservice": "Thermal Status: 0", "settings get": "null",
@@ -44,3 +44,10 @@ def test_run_checks_with_fake():
     assert r["battery_capacity_pct"] is None
     assert r["bloat_present"] == ["com.miui.msa.global"]
     assert r["storage_pct"] == 87 and isinstance(r["score"], int)
+
+
+def test_run_checks_disconnected_raises():
+    import pytest
+    fake = FakeAdb({"echo ok": CmdResult(False, "adb.exe: no devices/emulators found")})
+    with pytest.raises(RuntimeError, match="not connected"):
+        run_checks(fake, [])
