@@ -1,0 +1,215 @@
+"""Local engine API for the desktop and phone apps.
+
+Safety: binds 127.0.0.1 only; every request needs the X-Revivo-Token header; the Host header
+must be 127.0.0.1 or localhost (blocks DNS rebinding from web pages); no CORS, so browsers
+cannot read responses from other origins.
+"""
+from __future__ import annotations
+
+import os
+import secrets
+import threading
+import uuid
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict
+from pathlib import Path
+from typing import Callable
+
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel
+
+from revivo.engine.checks import run_checks
+from revivo.engine.deepclean import CleanItem, clean, is_allowed_path, removed_packages, scan
+from revivo.engine.detect import detect
+from revivo.engine.fixes import BLOCKED_HINT, FixPlan, run_fixes, undo_all
+from revivo.engine.rulebook import Rulebook
+from revivo.engine.selection import select_packages
+
+ALLOWED_HOSTS = {"127.0.0.1", "localhost"}
+NO_PHONE = "No phone found. Connect USB and turn on USB debugging."
+
+
+class FixBody(BaseModel):
+    remove: list[str] = []
+    restrict: list[str] = []
+    actions: list[str] = []
+
+
+class CleanBody(BaseModel):
+    paths: list[str]
+
+
+def _host_ok(host: str) -> bool:
+    host = host.strip().lower()
+    name = host.rsplit(":", 1)[0] if host.count(":") == 1 else host
+    return name in ALLOWED_HOSTS
+
+
+def _err(code: int, msg: str) -> JSONResponse:
+    return JSONResponse({"error": msg}, status_code=code)
+
+
+def create_app(adb_provider: Callable[[], object | None], rb: Rulebook, base_dir: Path, token: str) -> FastAPI:
+    base_dir = Path(base_dir)
+    backups = base_dir / "backups"
+    app = FastAPI(title="Revivo engine", docs_url=None, redoc_url=None, openapi_url=None)
+    pool = ThreadPoolExecutor(max_workers=1)
+    jobs: dict[str, dict] = {}
+    lock = threading.Lock()
+
+    @app.middleware("http")
+    async def guard(request: Request, call_next):
+        if not _host_ok(request.headers.get("host", "")):
+            return _err(403, "Forbidden host")
+        if not secrets.compare_digest(request.headers.get("x-revivo-token", ""), token):
+            return _err(401, "Missing or wrong X-Revivo-Token")
+        return await call_next(request)
+
+    def submit(fn) -> dict:
+        jid = uuid.uuid4().hex[:12]
+        job = {"status": "running", "log": [], "results": None}
+        with lock:
+            jobs[jid] = job
+
+        def run():
+            try:
+                res = fn(job["log"].append)
+                job["results"] = [asdict(r) for r in res]
+                job["status"] = "done"
+            except Exception as e:  # reported through the job, never crashes the server
+                job["log"].append(f"error: {e}")
+                job["status"] = "error"
+
+        pool.submit(run)
+        return {"job": jid}
+
+    def phone_state(adb):
+        device = detect(adb, rb)
+        pm = adb.shell("pm list packages --user 0")
+        installed = [l.split(":", 1)[1].strip() for l in pm.out.splitlines() if l.startswith("package:")] \
+            if pm.ok else []
+        return device, select_packages(rb, device, installed)
+
+    @app.get("/devices")
+    def devices():
+        adb = adb_provider()
+        if adb is None:
+            return {"serial": None, "message": NO_PHONE}
+        serial = getattr(adb, "serial", None)
+        return {"serial": serial, "message": f"Connected ({serial})"}
+
+    @app.post("/check")
+    def check():
+        adb = adb_provider()
+        if adb is None:
+            return _err(409, NO_PHONE)
+        try:
+            return run_checks(adb, rb)
+        except RuntimeError as e:
+            return _err(409, str(e))
+
+    @app.get("/plan")
+    def plan():
+        adb = adb_provider()
+        if adb is None:
+            return _err(409, NO_PHONE)
+        _, sel = phone_state(adb)
+        return {"ticked": [c.to_dict() for c in sel.ticked], "unticked": [c.to_dict() for c in sel.unticked]}
+
+    @app.post("/fix")
+    def fix(body: FixBody):
+        adb = adb_provider()
+        if adb is None:
+            return _err(409, NO_PHONE)
+        device, sel = phone_state(adb)
+        offered = {c.package: c.action for c in sel.ticked + sel.unticked}
+        bad = [p for p in body.remove if offered.get(p) != "remove"] + \
+              [p for p in body.restrict if offered.get(p) != "restrict"]
+        if bad:
+            return _err(400, "Not offered for this phone: " + ", ".join(bad))
+        allowed_actions = {a for a, v in rb.actions.items() if v["kind"] in ("setting", "shell")}
+        bad_actions = [a for a in body.actions if a not in allowed_actions]
+        if bad_actions:
+            return _err(400, "Unknown actions: " + ", ".join(bad_actions))
+        brand = rb.brands.get(device.brand_id)
+        hint = " ".join(q["hint"] for q in brand.quirks) if brand and brand.quirks else BLOCKED_HINT
+        fp = FixPlan(sorted(set(body.remove)), sorted(set(body.restrict)), list(dict.fromkeys(body.actions)))
+        return submit(lambda log: run_fixes(adb, rb, fp, backups, hint, log))
+
+    @app.post("/undo")
+    def undo():
+        adb = adb_provider()
+        if adb is None:
+            return _err(409, NO_PHONE)
+        return submit(lambda log: undo_all(adb, rb, backups, log))
+
+    def brand_of(adb):
+        return rb.brands.get(detect(adb, rb).brand_id)
+
+    @app.post("/deepclean/scan")
+    def deepclean_scan():
+        adb = adb_provider()
+        if adb is None:
+            return _err(409, NO_PHONE)
+        return [i.to_dict() for i in scan(adb, brand_of(adb), removed_packages(backups))]
+
+    @app.post("/deepclean/clean")
+    def deepclean_clean(body: CleanBody):
+        adb = adb_provider()
+        if adb is None:
+            return _err(409, NO_PHONE)
+        brand = brand_of(adb)
+        brand_paths = list(brand.clean_paths) if brand else []
+        removed = removed_packages(backups)
+        bad = [p for p in body.paths if not is_allowed_path(p, removed, brand_paths)]
+        if bad:
+            return _err(400, "Not allowed to delete: " + ", ".join(bad))
+        items = [CleanItem(p, 0, "") for p in body.paths]
+        return submit(lambda log: clean(adb, items, removed, brand_paths, log))
+
+    @app.get("/jobs/{jid}")
+    def job(jid: str):
+        j = jobs.get(jid)
+        if j is None:
+            return _err(404, "No such job")
+        return {"status": j["status"], "log": list(j["log"]), "results": j["results"]}
+
+    @app.get("/reports")
+    def reports():
+        d = base_dir / "reports"
+        return sorted(p.name for p in d.glob("*.txt")) if d.exists() else []
+
+    return app
+
+
+def write_token(base_dir: Path) -> tuple[str, Path]:
+    token = secrets.token_urlsafe(32)
+    d = Path(base_dir) / ".revivo"
+    d.mkdir(parents=True, exist_ok=True)
+    f = d / "token"
+    fd = os.open(f, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        fh.write(token)
+    return token, f
+
+
+def serve(base_dir: Path, port: int = 8765) -> None:
+    import uvicorn
+
+    from revivo.engine.adb import Adb, device_status, find_adb
+    from revivo.engine.rulebook import load_rulebook
+
+    base_dir = Path(base_dir)
+    rb = load_rulebook()
+
+    def provider():
+        path = find_adb(base_dir)
+        if not path:
+            return None
+        serial, _ = device_status(Adb(path).devices())
+        return Adb(path, serial) if serial else None
+
+    token, f = write_token(base_dir)
+    print(f"Revivo API on http://127.0.0.1:{port}  (token in {f})")
+    uvicorn.run(create_app(provider, rb, base_dir, token), host="127.0.0.1", port=port, log_level="warning")
