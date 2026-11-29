@@ -1,0 +1,35 @@
+from phone_doctor.report import format_report, format_steps, save_report
+from phone_doctor.fixes import StepResult
+
+BASE = {"storage_used_kb": 30000000, "storage_total_kb": 52000000, "storage_pct": 58,
+        "ram_total_kb": 5800000, "ram_avail_kb": 2000000,
+        "battery": {"level": 64, "temp_c": 35.2, "health": "good"}, "battery_capacity_pct": 90,
+        "thermal_status": 0, "anim": {"window_animation_scale": 1.0, "transition_animation_scale": 1.0,
+                                      "animator_duration_scale": 1.0},
+        "installed": [], "bloat_present": ["com.miui.msa.global"], "top_apps": [("com.x", 104857600)],
+        "score": 80}
+NONE = {k: None for k in BASE} | {"battery": {"level": None, "temp_c": None, "health": "unknown"},
+                                   "anim": {}, "installed": [], "bloat_present": [], "top_apps": [], "score": 100}
+
+
+def test_format_unavailable():
+    assert "capacity unavailable" in format_report(NONE)
+
+
+def test_storage_warning():
+    t = format_report({**BASE, "storage_pct": 87, "storage_used_kb": 45000000, "storage_total_kb": 52000000})
+    assert "(87%)  ⚠" in t
+
+
+def test_lines():
+    t = format_report(BASE)
+    assert "Score: 80/100" in t and "com.miui.msa.global" in t and "com.x — 100 MB" in t
+
+
+def test_steps():
+    assert "[ok] Remove a" in format_steps([StepResult("Remove a", "ok", "Success")])
+
+
+def test_save(tmp_path):
+    p = save_report("hi", tmp_path, "check")
+    assert p.read_text(encoding="utf-8") == "hi" and p.name.endswith("-check.txt")
