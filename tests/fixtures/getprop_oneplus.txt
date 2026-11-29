@@ -1,0 +1,5 @@
+[ro.build.version.release]: [14]
+[ro.oxygen.version]: [14.0.0.600]
+[ro.product.brand]: [OnePlus]
+[ro.product.manufacturer]: [OnePlus]
+[ro.product.model]: [CPH2581]

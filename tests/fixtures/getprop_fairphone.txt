@@ -1,0 +1,4 @@
+[ro.build.version.release]: [13]
+[ro.product.brand]: [Fairphone]
+[ro.product.manufacturer]: [Fairphone]
+[ro.product.model]: [FP4]

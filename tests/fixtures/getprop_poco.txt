@@ -1,0 +1,6 @@
+[ro.build.version.release]: [14]
+[ro.mi.os.version.incremental]: []
+[ro.miui.ui.version.name]: [V140]
+[ro.product.brand]: [POCO]
+[ro.product.manufacturer]: [Xiaomi]
+[ro.product.model]: [23049PCD8I]
