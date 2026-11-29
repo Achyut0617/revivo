@@ -1,0 +1,25 @@
+{
+  "id": "samsung",
+  "display_name": "Samsung",
+  "detect": [
+    "samsung"
+  ],
+  "skin": {
+    "name": "One UI",
+    "props": [
+      "ro.build.version.oneui"
+    ]
+  },
+  "package_prefixes": [
+    "com.samsung",
+    "com.sec."
+  ],
+  "quirks": [
+    {
+      "id": "knox",
+      "hint": "Samsung Knox may block some removals; they will be reported as blocked."
+    }
+  ],
+  "clean_paths": [],
+  "status": "community"
+}

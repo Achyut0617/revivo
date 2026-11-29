@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": {
+    "type": "object",
+    "required": [
+      "title",
+      "kind",
+      "command",
+      "undo",
+      "reversible",
+      "risk",
+      "brands",
+      "timeout"
+    ],
+    "properties": {
+      "title": {
+        "type": "string"
+      },
+      "kind": {
+        "enum": [
+          "remove",
+          "restrict",
+          "setting",
+          "shell"
+        ]
+      },
+      "command": {
+        "type": "string"
+      },
+      "undo": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "reversible": {
+        "type": "boolean"
+      },
+      "risk": {
+        "enum": [
+          "safe",
+          "caution"
+        ]
+      },
+      "brands": {
+        "oneOf": [
+          {
+            "const": "all"
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ]
+      },
+      "timeout": {
+        "type": "integer",
+        "minimum": 1
+      }
+    }
+  }
+}

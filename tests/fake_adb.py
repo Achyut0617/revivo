@@ -1,4 +1,4 @@
-from phone_doctor.adb import CmdResult
+from revivo.engine.adb import CmdResult
 
 
 class FakeAdb:

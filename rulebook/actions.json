@@ -1,0 +1,73 @@
+{
+  "remove": {
+    "title": "Remove app for this user",
+    "kind": "remove",
+    "command": "pm uninstall -k --user 0 {pkg}",
+    "success": "Success",
+    "undo": "cmd package install-existing --user 0 {pkg}",
+    "undo_success": "installed",
+    "reversible": true,
+    "risk": "caution",
+    "brands": "all",
+    "timeout": 60
+  },
+  "restrict": {
+    "title": "Stop app running in background",
+    "kind": "restrict",
+    "command": "cmd appops set --user 0 {pkg} RUN_ANY_IN_BACKGROUND ignore",
+    "undo": "cmd appops set --user 0 {pkg} RUN_ANY_IN_BACKGROUND allow",
+    "reversible": true,
+    "risk": "safe",
+    "brands": "all",
+    "timeout": 60
+  },
+  "anim_half": {
+    "title": "Animations 0.5x",
+    "kind": "setting",
+    "command": "settings put global {key} {value}",
+    "keys": [
+      "window_animation_scale",
+      "transition_animation_scale",
+      "animator_duration_scale"
+    ],
+    "value": "0.5",
+    "undo": "settings put global {key} {old}",
+    "reversible": true,
+    "risk": "safe",
+    "brands": "all",
+    "timeout": 60
+  },
+  "trim_caches": {
+    "title": "Clear app caches",
+    "kind": "shell",
+    "command": "pm trim-caches 999G",
+    "undo": null,
+    "reversible": false,
+    "reason": "Caches rebuild themselves; nothing to restore.",
+    "risk": "safe",
+    "brands": "all",
+    "timeout": 60
+  },
+  "fstrim": {
+    "title": "Storage trim (fstrim)",
+    "kind": "shell",
+    "command": "sm fstrim",
+    "undo": null,
+    "reversible": false,
+    "reason": "Only tells the storage chip which blocks are free.",
+    "risk": "safe",
+    "brands": "all",
+    "timeout": 300
+  },
+  "recompile": {
+    "title": "Recompile apps (takes 10-20 min)",
+    "kind": "shell",
+    "command": "cmd package compile -m speed-profile -a",
+    "undo": null,
+    "reversible": false,
+    "reason": "Android redoes this itself; no user data changes.",
+    "risk": "safe",
+    "brands": "all",
+    "timeout": 1800
+  }
+}

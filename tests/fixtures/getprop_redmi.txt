@@ -1,0 +1,7 @@
+[ro.build.version.release]: [13]
+[ro.mi.os.version.incremental]: [OS1.0.1.0.TGBINXM]
+[ro.miui.ui.version.name]: [V816]
+[ro.product.brand]: [Redmi]
+[ro.product.device]: [evergo]
+[ro.product.manufacturer]: [Xiaomi]
+[ro.product.model]: [21091116AI]

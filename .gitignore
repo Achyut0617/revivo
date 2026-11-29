@@ -1,4 +1,4 @@
-tools/
+tools/platform-tools/
 backups/
 reports/
 build/
@@ -8,3 +8,4 @@ __pycache__/
 .pytest_cache/
 .superpowers/
 .venv/
+.revivo/

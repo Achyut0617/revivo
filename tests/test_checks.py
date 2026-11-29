@@ -1,7 +1,13 @@
-from phone_doctor.adb import CmdResult
-from phone_doctor.checks import (parse_df, parse_meminfo, parse_battery, battery_capacity_pct,
+from revivo.engine.adb import CmdResult
+from revivo.engine.checks import (parse_df, parse_meminfo, parse_battery, battery_capacity_pct,
                                  parse_thermal, parse_anim, parse_diskstats, compute_score, run_checks)
 from tests.fake_adb import FakeAdb
+from pathlib import Path
+from revivo.engine.rulebook import load_rulebook
+
+RB = load_rulebook()
+REDMI = (Path(__file__).resolve().parent / "fixtures" / "getprop_redmi.txt").read_text(encoding="utf-8")
+SAMSUNG = (Path(__file__).resolve().parent / "fixtures" / "getprop_samsung.txt").read_bytes().decode()
 
 DF = "Filesystem 1K-blocks Used Available Use% Mounted on\n/dev/block/dm-8 52000000 45000000 7000000 87% /data"
 
@@ -39,8 +45,8 @@ def test_run_checks_with_fake():
                     "cat /sys/class/power_supply": CmdResult(False, "Permission denied"),
                     "dumpsys thermalservice": "Thermal Status: 0", "settings get": "null",
                     "pm list packages": "package:com.miui.msa.global\npackage:com.android.phone",
-                    "dumpsys diskstats": ""})
-    r = run_checks(fake, ["com.miui.msa.global", "com.mi.globalbrowser"])
+                    "dumpsys diskstats": "", "getprop": REDMI, "pm list users": ""})
+    r = run_checks(fake, RB)
     assert r["battery_capacity_pct"] is None
     assert r["bloat_present"] == ["com.miui.msa.global"]
     assert r["storage_pct"] == 87 and isinstance(r["score"], int)
@@ -50,7 +56,7 @@ def test_run_checks_disconnected_raises():
     import pytest
     fake = FakeAdb({"echo ok": CmdResult(False, "adb.exe: no devices/emulators found")})
     with pytest.raises(RuntimeError, match="not connected"):
-        run_checks(fake, [])
+        run_checks(fake, RB)
 
 
 def test_parse_df_hyperos_mount():
@@ -62,13 +68,33 @@ def test_parse_df_hyperos_mount():
 def test_run_checks_lists_user0_only():
     fake = FakeAdb({"echo ok": "ok", "pm list packages --user 0": "package:com.miui.msa.global",
                     "pm list packages": CmdResult(False, "SecurityException: Shell does not have permission to access user 10"),
-                    "": ""})
-    r = run_checks(fake, ["com.miui.msa.global"])
+                    "getprop": REDMI, "": ""})
+    r = run_checks(fake, RB)
     assert r["bloat_present"] == ["com.miui.msa.global"]
 
 
 def test_pm_failure_bloat_unavailable():   # review #4
     fake = FakeAdb({"echo ok": "ok", "df -k /data": DF,
                     "pm list packages": CmdResult(False, "adb.exe: device not found"), "": ""})
-    r = run_checks(fake, ["com.miui.msa.global"])
+    r = run_checks(fake, RB)
     assert r["bloat_present"] is None and r["installed"] == []
+
+
+def test_run_checks_device_and_selection():
+    fake = FakeAdb({"echo ok": "ok", "getprop": REDMI, "pm list users": "UserInfo{0:Owner:c13}",
+                    "pm list packages --user 0": "package:com.miui.msa.global\npackage:com.mi.globalbrowser\npackage:com.miui.cleaner",
+                    "": ""})
+    r = run_checks(fake, RB)
+    assert r["device"]["brand_id"] == "xiaomi" and r["device"]["brand_status"] == "tested"
+    assert r["device"]["brand_name"] == "Xiaomi / Redmi / POCO"
+    assert r["bloat_present"] == ["com.mi.globalbrowser", "com.miui.cleaner", "com.miui.msa.global"]
+    assert r["selection"] == {"ticked": 3, "unticked": 0}
+    assert r["quirks"] == [RB.brands["xiaomi"].quirks[0]["hint"]]
+
+
+def test_run_checks_unknown_brand():
+    fake = FakeAdb({"echo ok": "ok", "getprop": "[ro.product.brand]: [Fairphone]", "pm list packages --user 0":
+                    "package:com.google.android.videos", "": ""})
+    r = run_checks(fake, RB)
+    assert r["device"]["brand_status"] == "unknown" and r["bloat_present"] == []
+    assert r["selection"] == {"ticked": 0, "unticked": 1} and r["quirks"] == []

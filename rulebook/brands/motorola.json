@@ -1,0 +1,19 @@
+{
+  "id": "motorola",
+  "display_name": "Motorola",
+  "detect": [
+    "motorola"
+  ],
+  "skin": {
+    "name": "My UX",
+    "props": [
+      "ro.mot.build.customerid"
+    ]
+  },
+  "package_prefixes": [
+    "com.motorola"
+  ],
+  "quirks": [],
+  "clean_paths": [],
+  "status": "community"
+}

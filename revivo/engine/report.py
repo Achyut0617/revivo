@@ -15,8 +15,34 @@ def _v(x, suffix=""):
     return f"{x}{suffix}" if x is not None else U
 
 
+def _brand_label(d: dict) -> str:
+    m = (d.get("manufacturer") or "").strip()
+    if not m:
+        return d.get("brand_name") or "unknown"
+    return m if m != m.lower() else m.title()
+
+
+def device_lines(r: dict) -> list[str]:
+    d = r.get("device")
+    if not d:
+        return []
+    parts = [d.get("model") or "unknown model", _brand_label(d)]
+    if d.get("skin") and d["skin"] != "unknown":
+        parts.append(f"{d['skin']} {d.get('skin_version') or ''}".strip())
+    if d.get("android"):
+        parts.append(f"Android {d['android']}")
+    lines = ["Phone: " + " · ".join(parts)]
+    status = d.get("brand_status")
+    if status == "community":
+        lines.append("Brand support: community-tested")
+    elif status == "unknown":
+        lines.append("Brand support: unknown brand – generic lists only")
+    lines += [f"Tip: {h}" for h in r.get("quirks") or []]
+    return lines
+
+
 def format_report(r: dict) -> str:
-    lines = [f"Score: {r.get('score')}/100", ""]
+    lines = device_lines(r) + [f"Score: {r.get('score')}/100", ""]
     sp = r.get("storage_pct")
     warn = "  ⚠" if sp is not None and sp >= 85 else ""
     lines.append(f"Storage: {_gb(r.get('storage_used_kb'))} / {_gb(r.get('storage_total_kb'))} GB ({_v(sp, '%')}){warn}")

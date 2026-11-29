@@ -1,0 +1,25 @@
+{
+  "id": "tecno_infinix",
+  "display_name": "Tecno / Infinix / itel",
+  "detect": [
+    "tecno",
+    "infinix",
+    "itel"
+  ],
+  "skin": {
+    "name": "HiOS / XOS",
+    "props": [
+      "ro.tranos.version",
+      "ro.os_product.version"
+    ]
+  },
+  "package_prefixes": [
+    "com.transsion",
+    "com.hoffnung",
+    "com.infinix",
+    "com.tecno"
+  ],
+  "quirks": [],
+  "clean_paths": [],
+  "status": "community"
+}

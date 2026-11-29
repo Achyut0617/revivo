@@ -1,0 +1,26 @@
+{
+  "id": "vivo",
+  "display_name": "Vivo / iQOO",
+  "detect": [
+    "vivo",
+    "iqoo"
+  ],
+  "skin": {
+    "name": "Funtouch OS / OriginOS",
+    "props": [
+      "ro.vivo.os.version",
+      "ro.vivo.os.build.display.id"
+    ],
+    "prop_names": {
+      "ro.vivo.os.version": "Funtouch OS / OriginOS"
+    }
+  },
+  "package_prefixes": [
+    "com.vivo",
+    "com.bbk",
+    "com.iqoo"
+  ],
+  "quirks": [],
+  "clean_paths": [],
+  "status": "community"
+}

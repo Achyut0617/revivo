@@ -1,23 +1,35 @@
-# Phone Doctor — Status (2026-11-29)
+# Revivo — Status (2026-11-29)
 
-## Achieved (v1, tested on one Redmi Note 11T 5G, HyperOS 1.0.1.0.TGBINXM)
+## Achieved
+### v1 (tested on one Redmi Note 11T 5G, HyperOS 1.0.1.0.TGBINXM)
 | Area | Result |
 |---|---|
 | Health check | Storage, RAM, battery (level, temp, capacity %, cycles), heat, animations, bloat, biggest apps, score /100 |
 | One-click fix | 13 bloat apps removed (user 0), 1 restricted, animations 0.5x, caches trimmed, fstrim |
 | Undo | Every change logged before applying; survives USB drops (keeps failed entries for retry) |
-| Deep clean (manual, not yet a button) | +2.5 GB freed (gallery cache, update APKs, logs, thumbnails, leftovers); photos protected |
-| Measured outcome | Free storage 1.1 GB -> 4.6 GB (98% -> 91% used); score 31 -> (re-check pending) |
+| Deep clean (manual) | +2.5 GB freed (gallery cache, update APKs, logs, thumbnails, leftovers); photos protected |
+| Measured outcome | Free storage 1.1 GB -> 4.6 GB (98% -> 91% used) |
 | Diagnosis | Found real root causes: battery at 46% capacity (1364 cycles), storage nearly full |
-| Quality | 50 automated tests, independent code review, Windows .exe |
+
+### v2 project #1: 12-brand engine
+| Area | Result |
+|---|---|
+| Rulebook | 12 brand profiles, UAD-ng list (5,399 packages, pinned commit), tested overrides, protected list, action catalog, JSON Schemas |
+| Detection | Brand family, skin + version, Android version, model, users, from one `getprop` |
+| Selection | User-approved policy (tested / community / unknown), dependency warnings, protected + Expert/Unsafe never shown |
+| FIX / UNDO | Catalog-driven, user 0 only, reads v1 backups |
+| Deep clean | Now a button: scan with sizes, confirm, path guard refuses photos/media/Download/Documents/Music |
+| Local API | FastAPI on 127.0.0.1, token + Host guard, background jobs |
+| GUI | FIX checklist, DEEP CLEAN button, phone line in status bar; `Revivo.exe` rebuilt |
+| Quality | 160 automated tests |
 
 ## Not achieved / limits
 | Item | Why |
 |---|---|
-| App recompile | Interrupted by unstable USB cable (1 of 20 fix steps) |
-| System partitions / `/data/ota_package` | Blocked without root; system partitions are fixed-size, freeing them gives 0 GB to user |
+| Other 11 brands on real phones | Only one test phone; lists are community (UAD-ng) until verified |
+| Skin version keys for non-Xiaomi brands | Best-known getprop keys, not verified on devices; unknown keys just leave the version blank |
+| Lava-specific lists | UAD-ng has no Lava packages |
+| App recompile on the Redmi | Interrupted by unstable USB cable in v1 |
+| System partitions / `/data/ota_package` | Blocked without root; system partitions are fixed-size, freeing them gives 0 GB |
 | Camera quality | Deferred phase |
-| Other phones / brands | Bloat list, permission quirks and tests are Redmi/HyperOS only |
-| Deep clean button in app | Done by hand via ADB, not yet in the GUI |
-| Benchmark vs other tools | Not done |
-| Before/after performance numbers | Only storage + score measured; no app-launch or UI-smoothness timing yet |
+| Benchmark vs other tools, before/after speed numbers | Not done |

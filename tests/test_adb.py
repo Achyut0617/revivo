@@ -1,4 +1,4 @@
-from phone_doctor.adb import parse_devices, device_status, find_adb
+from revivo.engine.adb import parse_devices, device_status, find_adb
 
 
 def test_parse_devices():

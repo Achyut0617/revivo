@@ -1,0 +1,20 @@
+{
+  "id": "pixel",
+  "display_name": "Google Pixel",
+  "detect": [
+    "google"
+  ],
+  "skin": {
+    "name": "Pixel UI",
+    "props": [
+      "ro.build.id"
+    ]
+  },
+  "package_prefixes": [
+    "com.google.android.apps.pixel",
+    "com.google.pixel"
+  ],
+  "quirks": [],
+  "clean_paths": [],
+  "status": "community"
+}

@@ -90,7 +90,10 @@ def compute_score(r: dict) -> int:
     return max(0, min(100, score))
 
 
-def run_checks(adb, bloat_pkgs: list[str]) -> dict:
+def run_checks(adb, rb) -> dict:
+    from .detect import detect
+    from .selection import select_packages
+
     probe = adb.shell("echo ok")
     if not probe.ok or probe.out.strip() != "ok":
         raise RuntimeError(f"Phone not connected or not ready: {probe.out}")
@@ -101,7 +104,15 @@ def run_checks(adb, bloat_pkgs: list[str]) -> dict:
     pm = adb.shell("pm list packages --user 0")
     installed = [l.split(":", 1)[1].strip() for l in pm.out.splitlines()
                  if l.startswith("package:")] if pm.ok else []
+    device = detect(adb, rb)
+    brand = rb.brands.get(device.brand_id)
+    sel = select_packages(rb, device, installed) if pm.ok else None
     r = {
+        "device": device.to_dict() | {
+            "brand_name": brand.display_name if brand else "unknown",
+            "brand_status": brand.status if brand else "unknown"},
+        "selection": {"ticked": len(sel.ticked), "unticked": len(sel.unticked)} if sel else None,
+        "quirks": [q["hint"] for q in brand.quirks] if brand else [],
         "storage_used_kb": df[0] if df else None,
         "storage_total_kb": df[1] if df else None,
         "storage_pct": round(df[0] / df[1] * 100) if df else None,
@@ -112,7 +123,7 @@ def run_checks(adb, bloat_pkgs: list[str]) -> dict:
         "thermal_status": parse_thermal(sh("dumpsys thermalservice")),
         "anim": {k: parse_anim(sh(f"settings get global {k}")) for k in ANIM_KEYS},
         "installed": installed,
-        "bloat_present": [p for p in bloat_pkgs if p in set(installed)] if pm.ok else None,
+        "bloat_present": [c.package for c in sel.ticked] if sel else None,
         "top_apps": parse_diskstats(sh("dumpsys diskstats")),
     }
     r["score"] = compute_score(r)

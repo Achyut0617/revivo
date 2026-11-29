@@ -1,0 +1,5 @@
+[ro.build.version.oneui]: [60101]
+[ro.build.version.release]: [14]
+[ro.product.brand]: [samsung]
+[ro.product.manufacturer]: [samsung]
+[ro.product.model]: [SM-A546E]

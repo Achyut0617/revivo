@@ -1,0 +1,54 @@
+{
+  "brands": {
+    "xiaomi": {
+      "remove": [
+        "com.miui.msa.global",
+        "com.miui.analytics",
+        "com.miui.daemon",
+        "com.xiaomi.mipicks",
+        "com.mi.globalbrowser",
+        "com.miui.videoplayer",
+        "com.miui.player",
+        "com.miui.yellowpage",
+        "com.miui.hybrid",
+        "com.miui.bugreport",
+        "com.miui.miservice",
+        "com.xiaomi.glgm",
+        "com.mi.globalminusscreen",
+        "com.facebook.appmanager",
+        "com.facebook.services",
+        "com.facebook.system",
+        "com.netflix.partner.activation",
+        "com.amazon.appmanager",
+        "com.google.android.videos"
+      ],
+      "restrict": [
+        "com.miui.cleaner",
+        "com.miui.weather2"
+      ]
+    }
+  },
+  "notes": {
+    "com.miui.msa.global": "System ads service (shows ads in MIUI/HyperOS apps)",
+    "com.miui.analytics": "Usage analytics sent to Xiaomi",
+    "com.miui.daemon": "Background data collection daemon",
+    "com.xiaomi.mipicks": "GetApps store (pushes app suggestions and ads)",
+    "com.mi.globalbrowser": "Mi Browser (ads, duplicate of Chrome)",
+    "com.miui.videoplayer": "Mi Video (ads, online content)",
+    "com.miui.player": "Mi Music (ads, online content)",
+    "com.miui.yellowpage": "Yellow pages / caller business lookup",
+    "com.miui.hybrid": "Quick apps platform (rarely used, runs in background)",
+    "com.miui.bugreport": "Bug report / feedback uploader",
+    "com.miui.miservice": "Services & feedback app",
+    "com.xiaomi.glgm": "Xiaomi Games center",
+    "com.mi.globalminusscreen": "App Vault (left home screen, ads/feeds)",
+    "com.facebook.appmanager": "Preinstalled Facebook updater",
+    "com.facebook.services": "Preinstalled Facebook background services",
+    "com.facebook.system": "Preinstalled Facebook installer",
+    "com.netflix.partner.activation": "Preinstalled Netflix activation",
+    "com.amazon.appmanager": "Preinstalled Amazon app manager",
+    "com.google.android.videos": "Google TV (preinstalled, rarely used)",
+    "com.miui.cleaner": "Cleaner: keep but stop running in background",
+    "com.miui.weather2": "Weather: keep but stop running in background"
+  }
+}

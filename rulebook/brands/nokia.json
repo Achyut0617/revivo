@@ -1,0 +1,22 @@
+{
+  "id": "nokia",
+  "display_name": "Nokia",
+  "detect": [
+    "nokia",
+    "hmd global"
+  ],
+  "skin": {
+    "name": "Android One",
+    "props": [
+      "ro.build.version.incremental"
+    ]
+  },
+  "package_prefixes": [
+    "com.hmdglobal",
+    "com.evenwell",
+    "com.nokia"
+  ],
+  "quirks": [],
+  "clean_paths": [],
+  "status": "community"
+}

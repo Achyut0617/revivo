@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "display_name",
+    "detect",
+    "skin",
+    "package_prefixes",
+    "quirks",
+    "clean_paths",
+    "status"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z_]+$"
+    },
+    "display_name": {
+      "type": "string"
+    },
+    "detect": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "skin": {
+      "type": "object",
+      "required": [
+        "name",
+        "props"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "props": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "prop_names": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "package_prefixes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "quirks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "hint"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "hint": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "clean_paths": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^/sdcard/"
+      }
+    },
+    "status": {
+      "enum": [
+        "tested",
+        "community"
+      ]
+    }
+  }
+}

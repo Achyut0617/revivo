@@ -1,0 +1,19 @@
+{
+  "id": "lava",
+  "display_name": "Lava",
+  "detect": [
+    "lava"
+  ],
+  "skin": {
+    "name": "Stock Android",
+    "props": [
+      "ro.build.version.incremental"
+    ]
+  },
+  "package_prefixes": [
+    "com.lava"
+  ],
+  "quirks": [],
+  "clean_paths": [],
+  "status": "community"
+}
