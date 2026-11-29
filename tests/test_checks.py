@@ -1,5 +1,5 @@
-from phone_doctor.adb import CmdResult
-from phone_doctor.checks import (parse_df, parse_meminfo, parse_battery, battery_capacity_pct,
+from revivo.engine.adb import CmdResult
+from revivo.engine.checks import (parse_df, parse_meminfo, parse_battery, battery_capacity_pct,
                                  parse_thermal, parse_anim, parse_diskstats, compute_score, run_checks)
 from tests.fake_adb import FakeAdb
 

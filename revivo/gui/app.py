@@ -7,17 +7,17 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import messagebox, scrolledtext
 
-from .adb import Adb, device_status, download_platform_tools, find_adb
-from .bloat import load_bloat
-from .checks import run_checks
-from .fixes import run_fixes, undo_all
-from .report import format_report, format_steps, save_report
+from revivo.engine.adb import Adb, device_status, download_platform_tools, find_adb
+from phone_doctor.bloat import load_bloat
+from revivo.engine.checks import run_checks
+from revivo.engine.fixes import run_fixes, undo_all
+from revivo.engine.report import format_report, format_steps, save_report
 
 
 def app_base() -> Path:
     if getattr(sys, "frozen", False):
         return Path(sys.executable).resolve().parent
-    return Path(__file__).resolve().parent.parent
+    return Path(__file__).resolve().parent.parent.parent
 
 
 class App:

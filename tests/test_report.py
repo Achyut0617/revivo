@@ -1,5 +1,5 @@
-from phone_doctor.report import format_report, format_steps, save_report
-from phone_doctor.fixes import StepResult
+from revivo.engine.report import format_report, format_steps, save_report
+from revivo.engine.fixes import StepResult
 
 BASE = {"storage_used_kb": 30000000, "storage_total_kb": 52000000, "storage_pct": 58,
         "ram_total_kb": 5800000, "ram_avail_kb": 2000000,

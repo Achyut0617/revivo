@@ -1,7 +1,7 @@
 import json
-from phone_doctor.adb import CmdResult
-from phone_doctor.backup import BackupLog, pending_backups
-from phone_doctor.fixes import run_fixes, undo_all, StepResult, BLOCKED_HINT
+from revivo.engine.adb import CmdResult
+from revivo.engine.backup import BackupLog, pending_backups
+from revivo.engine.fixes import run_fixes, undo_all, StepResult, BLOCKED_HINT
 from tests.fake_adb import FakeAdb
 
 BLOAT = [{"package": "com.miui.msa.global", "action": "remove", "reason": "ads"},

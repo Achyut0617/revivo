@@ -1,5 +1,5 @@
 import json
-from phone_doctor.backup import BackupLog, pending_backups, mark_undone
+from revivo.engine.backup import BackupLog, pending_backups, mark_undone
 
 
 def test_backup_written_immediately(tmp_path):
