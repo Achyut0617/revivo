@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 from datetime import datetime
 from pathlib import Path
@@ -18,7 +19,14 @@ class BackupLog:
 
     def record(self, kind: str, target: str, old: str | None) -> None:
         self.entries.append({"kind": kind, "target": target, "old": old})
-        self.path.write_text(json.dumps(self.entries, indent=1), encoding="utf-8")
+        write_entries(self.path, self.entries)
+
+
+def write_entries(path: Path, entries: list[dict]) -> None:
+    """Atomic write: a crash never leaves a half-written backup."""
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(entries, indent=1), encoding="utf-8")
+    os.replace(tmp, path)
 
 
 def pending_backups(dir: Path) -> list[Path]:

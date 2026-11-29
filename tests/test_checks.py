@@ -65,3 +65,10 @@ def test_run_checks_lists_user0_only():
                     "": ""})
     r = run_checks(fake, ["com.miui.msa.global"])
     assert r["bloat_present"] == ["com.miui.msa.global"]
+
+
+def test_pm_failure_bloat_unavailable():   # review #4
+    fake = FakeAdb({"echo ok": "ok", "df -k /data": DF,
+                    "pm list packages": CmdResult(False, "adb.exe: device not found"), "": ""})
+    r = run_checks(fake, ["com.miui.msa.global"])
+    assert r["bloat_present"] is None and r["installed"] == []

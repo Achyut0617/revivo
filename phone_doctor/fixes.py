@@ -5,7 +5,7 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
-from .backup import BackupLog, mark_undone, pending_backups
+from .backup import BackupLog, mark_undone, pending_backups, write_entries
 from .checks import ANIM_KEYS
 
 BLOCKED_HINT = "Turn on 'USB debugging (Security settings)' in Developer options, then try again."
@@ -51,11 +51,16 @@ def run_fixes(adb, bloat: list[dict], installed: list[str], backup_dir: Path,
 
     for key in ANIM_KEYS:
         try:
-            old = adb.shell(f"settings get global {key}").out.strip()
-            log.record("anim", key, None if old in ("", "null") else old)
+            res = adb.shell(f"settings get global {key}")
         except Exception as e:
-            results.append(StepResult(f"Animation {key}", "failed", str(e)))
+            res = None
+            err = str(e)
+        if res is None or not res.ok:
+            results.append(StepResult(f"Animation {key}", "failed",
+                                      f"Could not read current value: {res.out if res else err}"))
             continue
+        old = res.out.strip()
+        log.record("anim", key, None if old in ("", "null") else old)
         do(f"Animation {key} -> 0.5", f"settings put global {key} 0.5")
 
     for e in bloat:
@@ -81,7 +86,13 @@ def undo_all(adb, backup_dir: Path, progress=lambda msg: None) -> list[StepResul
         return [StepResult("Undo", "skipped", "Nothing to undo.")]
     results: list[StepResult] = []
     for f in files:
-        for e in reversed(json.loads(f.read_text(encoding="utf-8"))):
+        try:
+            entries = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as e:
+            results.append(StepResult(f"Read backup {f.name}", "failed", f"Unreadable backup: {e}"))
+            continue
+        failed = []
+        for e in reversed(entries):
             kind, target, old = e["kind"], e["target"], e["old"]
             if kind == "uninstall":
                 name, cmd, marker = f"Restore {target}", f"cmd package install-existing {target}", "installed"
@@ -91,6 +102,12 @@ def undo_all(adb, backup_dir: Path, progress=lambda msg: None) -> list[StepResul
             else:
                 name, cmd, marker = f"Allow background {target}", f"cmd appops set {target} RUN_ANY_IN_BACKGROUND allow", None
             progress(name + " ...")
-            results.append(_step(adb, name, cmd, marker))
-        mark_undone(f)
+            r = _step(adb, name, cmd, marker)
+            results.append(r)
+            if r.status != "ok":
+                failed.append(e)
+        if failed:  # keep what still needs restoring, so UNDO can be retried
+            write_entries(f, list(reversed(failed)))
+        else:
+            mark_undone(f)
     return results

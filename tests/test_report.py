@@ -33,3 +33,7 @@ def test_steps():
 def test_save(tmp_path):
     p = save_report("hi", tmp_path, "check")
     assert p.read_text(encoding="utf-8") == "hi" and p.name.endswith("-check.txt")
+
+
+def test_bloat_unavailable():
+    assert "Removable bloat: unavailable" in format_report({**BASE, "bloat_present": None})

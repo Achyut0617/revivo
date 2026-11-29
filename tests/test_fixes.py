@@ -67,3 +67,39 @@ def test_undo_restores_package(tmp_path):
     fake = FakeAdb({"cmd package install-existing": "Package com.miui.msa.global installed for user: 0"})
     res = undo_all(fake, tmp_path)
     assert res[0].status == "ok"
+
+
+def test_undo_on_dropped_connection_keeps_backup(tmp_path):   # review #1
+    BackupLog(tmp_path).record("uninstall", "com.miui.msa.global", None)
+    res = undo_all(FakeAdb({"": CmdResult(False, "adb.exe: no devices/emulators found")}), tmp_path)
+    assert res[0].status == "failed"
+    files = pending_backups(tmp_path)
+    assert len(files) == 1
+    assert json.loads(files[0].read_text())[0]["target"] == "com.miui.msa.global"
+
+
+def test_undo_partial_failure_keeps_only_failed(tmp_path):
+    log = BackupLog(tmp_path)
+    log.record("uninstall", "a", None)
+    log.record("uninstall", "b", None)
+    fake = FakeAdb({"cmd package install-existing a": "Package a installed for user: 0",
+                    "cmd package install-existing b": CmdResult(False, "no devices")})
+    undo_all(fake, tmp_path)
+    left = json.loads(pending_backups(tmp_path)[0].read_text())
+    assert [e["target"] for e in left] == ["b"]
+
+
+def test_anim_read_failure_not_logged(tmp_path):   # review #2
+    fake = FakeAdb({"settings get": CmdResult(False, "adb.exe: no devices/emulators found"), "": "Success"})
+    run_fixes(fake, BLOAT, [], tmp_path)
+    files = pending_backups(tmp_path)
+    data = json.loads(files[0].read_text()) if files else []
+    assert not any(e["kind"] == "anim" for e in data)
+    assert not any(c.startswith("settings put") for c in fake.calls)
+
+
+def test_corrupt_backup_does_not_block_others(tmp_path):   # review #5
+    BackupLog(tmp_path).record("uninstall", "a", None)
+    (tmp_path / "fix-99999999-999999-999999.json").write_text("[{trunc")
+    res = undo_all(FakeAdb({"": "Package a installed for user: 0"}), tmp_path)
+    assert any(r.status == "ok" for r in res) and any(r.status == "failed" for r in res)

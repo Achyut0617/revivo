@@ -101,7 +101,8 @@ class App:
         self.set_buttons()
 
     # ---------- jobs ----------
-    def start(self, job):
+    def start(self, job, then=None):
+        """Run job on a worker thread; on success run `then` on the UI thread after busy clears."""
         if self.busy:
             return
         self.busy = True
@@ -109,12 +110,16 @@ class App:
         self.clear()
 
         def runner():
+            ok = False
             try:
                 job()
+                ok = True
             except Exception as e:
-                self.log(f"\nUnexpected error: {e}")
+                self.log(f"\nError: {e}")
             finally:
                 self.busy = False
+                if ok and then:
+                    self.root.after(0, then)
                 self.root.after(0, self.set_buttons)
         threading.Thread(target=runner, daemon=True).start()
 
@@ -126,10 +131,13 @@ class App:
         self.log("\n" + text + f"\n\nSaved: {path}")
 
     def ask_fix(self):
-        if self.report is None:
-            self.status.configure(text="Running a CHECK first...")
-            self.root.update()
-            self.report = run_checks(self.adb, [e["package"] for e in self.bloat])
+        if self.report is None:  # check on the worker thread, then come back here
+            self.start(self.do_check, then=self.ask_fix)
+            return
+        if self.report.get("bloat_present") is None:
+            messagebox.showwarning("Phone Doctor", "Couldn't read the app list. Reconnect the phone and run CHECK.")
+            self.report = None
+            return
         have = set(self.report["installed"])
         rem = [e["package"] for e in self.bloat if e["action"] == "remove" and e["package"] in have]
         res = [e["package"] for e in self.bloat if e["action"] == "restrict" and e["package"] in have]
@@ -139,7 +147,6 @@ class App:
                "\n\nAll changes can be undone with UNDO. Compiling apps can take 10–20 minutes.")
         if messagebox.askyesno("Apply fixes?", msg):
             self.start(self.do_fix)
-        self.detect()
 
     def do_fix(self):
         installed = self.report["installed"]

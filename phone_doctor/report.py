@@ -29,8 +29,12 @@ def format_report(r: dict) -> str:
     lines.append(f"Heat status: {_v(r.get('thermal_status'))}  (0 = normal, 2+ = phone is slowing down from heat)")
     anim = r.get("anim") or {}
     lines.append("Animations: " + (" / ".join(str(v) for v in anim.values()) if anim else U))
-    bloat = r.get("bloat_present") or []
-    lines.append(f"Removable bloat: {len(bloat)} apps")
+    bloat = r.get("bloat_present")
+    if bloat is None:
+        lines.append(f"Removable bloat: {U}")
+        bloat = []
+    else:
+        lines.append(f"Removable bloat: {len(bloat)} apps")
     lines += [f"  - {p}" for p in bloat]
     lines.append("Biggest apps:")
     top = r.get("top_apps") or []

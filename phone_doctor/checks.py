@@ -98,8 +98,9 @@ def run_checks(adb, bloat_pkgs: list[str]) -> dict:
     df = parse_df(sh("df -k /data"))
     mem = parse_meminfo(sh("cat /proc/meminfo"))
     full, design = adb.shell(f"cat {_BATT}charge_full"), adb.shell(f"cat {_BATT}charge_full_design")
-    installed = [l.split(":", 1)[1].strip() for l in sh("pm list packages --user 0").splitlines()
-                 if l.startswith("package:")]
+    pm = adb.shell("pm list packages --user 0")
+    installed = [l.split(":", 1)[1].strip() for l in pm.out.splitlines()
+                 if l.startswith("package:")] if pm.ok else []
     r = {
         "storage_used_kb": df[0] if df else None,
         "storage_total_kb": df[1] if df else None,
@@ -111,7 +112,7 @@ def run_checks(adb, bloat_pkgs: list[str]) -> dict:
         "thermal_status": parse_thermal(sh("dumpsys thermalservice")),
         "anim": {k: parse_anim(sh(f"settings get global {k}")) for k in ANIM_KEYS},
         "installed": installed,
-        "bloat_present": [p for p in bloat_pkgs if p in set(installed)],
+        "bloat_present": [p for p in bloat_pkgs if p in set(installed)] if pm.ok else None,
         "top_apps": parse_diskstats(sh("dumpsys diskstats")),
     }
     r["score"] = compute_score(r)
