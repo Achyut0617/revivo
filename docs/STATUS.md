@@ -1,4 +1,4 @@
-# Revivo — Status (2026-11-29)
+# Revivo — Status (2026-11-30)
 
 ## Achieved
 ### v1 (tested on one Redmi Note 11T 5G, HyperOS 1.0.1.0.TGBINXM)
@@ -23,6 +23,17 @@
 | GUI | FIX checklist, DEEP CLEAN button, phone line in status bar; `Revivo.exe` rebuilt |
 | Quality | 160 automated tests |
 
+### v2 project #2: local AI layer
+| Area | Result |
+|---|---|
+| Findings | 8 detectors with severity + evidence (storage, worn battery, hot battery, heat, low RAM, animations, bloat, huge app) |
+| Remedies | `rulebook/remedies.json` + schema; loader refuses actions outside the catalog |
+| Suggestions | Only catalog actions for the brand and only ticked, non-protected apps |
+| Ranking | Severity × learned benefit × risk and time penalties, with a one-line reason each |
+| Learning | Per-phone Beta beliefs from measured before/after CHECKs and user feedback; on-device, no serial |
+| Surfaces | Advice section in CHECK (GUI + saved report); `GET /advice`, `POST /advice/feedback` |
+| Quality | 248 automated tests (88 new for the AI layer, including safety tests) |
+
 ## Not achieved / limits
 | Item | Why |
 |---|---|
@@ -33,3 +44,6 @@
 | System partitions / `/data/ota_package` | Blocked without root; system partitions are fixed-size, freeing them gives 0 GB |
 | Camera quality | Deferred phase |
 | Benchmark vs other tools, before/after speed numbers | Not done |
+| AI learning on a real phone | Learning loop tested with fake ADB only; needs a few real FIX → CHECK cycles |
+| Learning across phones | By design each phone learns alone; nothing is shared |
+| GUI feedback buttons | Accept/reject is API-only for now; the Tauri app will add buttons |

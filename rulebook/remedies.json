@@ -1,0 +1,48 @@
+{
+  "storage_full": {
+    "actions": [
+      {"action": "remove", "prior": 0.6},
+      {"action": "trim_caches", "prior": 0.55},
+      {"action": "fstrim", "prior": 0.2}
+    ],
+    "hints": ["Run DEEP CLEAN to see app caches, thumbnails and leftovers with their sizes."]
+  },
+  "battery_worn": {
+    "actions": [],
+    "hints": ["Software can't restore a worn battery; a battery replacement will."]
+  },
+  "battery_hot": {
+    "actions": [{"action": "restrict", "prior": 0.35}],
+    "hints": ["Unplug the charger and close games or the camera for a few minutes."]
+  },
+  "overheating": {
+    "actions": [
+      {"action": "restrict", "prior": 0.4},
+      {"action": "remove", "prior": 0.3}
+    ],
+    "hints": ["Take the case off and keep the phone out of the sun while it cools."]
+  },
+  "low_ram": {
+    "actions": [
+      {"action": "remove", "prior": 0.5},
+      {"action": "restrict", "prior": 0.5},
+      {"action": "recompile", "prior": 0.2}
+    ],
+    "hints": []
+  },
+  "slow_animations": {
+    "actions": [{"action": "anim_half", "prior": 0.9}],
+    "hints": []
+  },
+  "bloat": {
+    "actions": [
+      {"action": "remove", "prior": 0.8},
+      {"action": "restrict", "prior": 0.6}
+    ],
+    "hints": []
+  },
+  "huge_app": {
+    "actions": [],
+    "hints": ["Open the big app and clear its downloads or offline files from inside the app."]
+  }
+}

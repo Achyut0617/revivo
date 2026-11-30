@@ -68,6 +68,25 @@ def format_report(r: dict) -> str:
     return "\n".join(lines)
 
 
+_SEV = {"high": "!!", "medium": "! ", "low": "  "}
+
+
+def format_advice(advice: dict, limit: int = 6) -> str:
+    """Advice section for the CHECK report, from Advice.to_dict()."""
+    lines = ["Advice (worked out on this computer):"]
+    findings = advice.get("findings") or []
+    if not findings:
+        lines.append("  No problems found.")
+        return "\n".join(lines)
+    lines += [f" {_SEV.get(f['severity'], '  ')} {f['title']} — {f['evidence']}" for f in findings]
+    sugg = (advice.get("suggestions") or [])[:limit]
+    if sugg:
+        lines.append("Best fixes first (FIX asks before changing anything):")
+        lines += [f"  {i}. {s['why']}" for i, s in enumerate(sugg, 1)]
+    lines += [f"  Tip: {h}" for h in advice.get("hints") or []]
+    return "\n".join(lines)
+
+
 def format_steps(results) -> str:
     lines = [f"[{r.status}] {r.name}" + (f"  → {r.detail}" if r.status != "ok" else "") for r in results]
     counts = {s: sum(r.status == s for r in results) for s in ("ok", "failed", "blocked", "skipped")}

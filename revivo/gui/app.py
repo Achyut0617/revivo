@@ -8,12 +8,15 @@ from dataclasses import fields
 from pathlib import Path
 from tkinter import messagebox, scrolledtext
 
+from revivo.engine.ai.advisor import advise
+from revivo.engine.ai.loop import remember_fix, settle
+from revivo.engine.ai.store import ProfileStore
 from revivo.engine.adb import Adb, device_status, download_platform_tools, find_adb
 from revivo.engine.checks import run_checks
 from revivo.engine.deepclean import clean, removed_packages, scan
 from revivo.engine.detect import DeviceInfo
 from revivo.engine.fixes import BLOCKED_HINT, FixPlan, plan_from_selection, run_fixes, undo_all
-from revivo.engine.report import device_lines, format_report, format_steps, save_report
+from revivo.engine.report import device_lines, format_advice, format_report, format_steps, save_report
 from revivo.engine.rulebook import load_rulebook
 from revivo.engine.selection import Selection, select_packages
 
@@ -68,6 +71,7 @@ class App:
         self.clean_items = []
         self.clean_ctx = (None, set())
         self.busy = False
+        self.store = ProfileStore(self.base)
         self.rb = load_rulebook()
 
         root.title("Revivo — Phone Doctor")
@@ -176,6 +180,11 @@ class App:
         phone = device_lines(self.report)[0]
         self.root.after(0, lambda: self.status.configure(text="● " + phone, fg="#1a7f37"))
         text = format_report(self.report)
+        try:  # advice is extra; it must never break CHECK
+            prof = settle(self.store, self.report)
+            text += "\n\n" + format_advice(advise(self.report, self.rb, self.selection, prof).to_dict())
+        except Exception as e:
+            text += f"\n\nAdvice unavailable: {e}"
         path = save_report(text, self.base / "reports", "check")
         self.log("\n" + text + f"\n\nSaved: {path}")
 
@@ -255,6 +264,10 @@ class App:
 
     def do_fix(self, plan: FixPlan):
         results = run_fixes(self.adb, self.rb, plan, self.base / "backups", self.blocked_hint(), self.log)
+        try:
+            remember_fix(self.store, self.report, plan, results)
+        except OSError:
+            pass  # learning is best-effort
         text = format_steps(results)
         path = save_report(text, self.base / "reports", "fix")
         self.log("\n" + text + f"\nSaved: {path}\n\nRe-checking...")

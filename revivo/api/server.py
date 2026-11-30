@@ -19,9 +19,12 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from revivo.engine.ai.advisor import advise
+from revivo.engine.ai.learn import record_feedback, record_outcome, set_pending
+from revivo.engine.ai.store import ProfileStore, device_key
 from revivo.engine.checks import run_checks
 from revivo.engine.deepclean import CleanItem, clean, is_allowed_path, removed_packages, scan
-from revivo.engine.detect import detect
+from revivo.engine.detect import DeviceInfo, detect
 from revivo.engine.fixes import BLOCKED_HINT, FixPlan, run_fixes, undo_all
 from revivo.engine.rulebook import Rulebook
 from revivo.engine.selection import select_packages
@@ -38,6 +41,11 @@ class FixBody(BaseModel):
 
 class CleanBody(BaseModel):
     paths: list[str]
+
+
+class FeedbackBody(BaseModel):
+    action: str
+    accepted: bool
 
 
 def _host_ok(host: str) -> bool:
@@ -57,6 +65,9 @@ def create_app(adb_provider: Callable[[], object | None], rb: Rulebook, base_dir
     pool = ThreadPoolExecutor(max_workers=1)
     jobs: dict[str, dict] = {}
     lock = threading.Lock()
+    store = ProfileStore(base_dir)
+    last_reports: dict[str, dict] = {}
+    ai_lock = threading.Lock()
 
     @app.middleware("http")
     async def guard(request: Request, call_next):
@@ -91,6 +102,20 @@ def create_app(adb_provider: Callable[[], object | None], rb: Rulebook, base_dir
             if pm.ok else []
         return device, select_packages(rb, device, installed)
 
+    def key_of(d: dict) -> str:
+        return device_key(d.get("brand_id", ""), d.get("model", ""))
+
+    def checked(adb) -> tuple[dict, str]:
+        """CHECK, then settle any pending FIX outcome so the advisor learns from it."""
+        r = run_checks(adb, rb)
+        k = key_of(r["device"])
+        with ai_lock:
+            prof = store.load(k)
+            if record_outcome(prof, r) is not None:
+                store.save(k, prof)
+            last_reports[k] = r
+        return r, k
+
     @app.get("/devices")
     def devices():
         adb = adb_provider()
@@ -105,9 +130,40 @@ def create_app(adb_provider: Callable[[], object | None], rb: Rulebook, base_dir
         if adb is None:
             return _err(409, NO_PHONE)
         try:
-            return run_checks(adb, rb)
+            return checked(adb)[0]
         except RuntimeError as e:
             return _err(409, str(e))
+
+    @app.get("/advice")
+    def advice():
+        adb = adb_provider()
+        if adb is None:
+            return _err(409, NO_PHONE)
+        try:
+            r, k = checked(adb)
+        except RuntimeError as e:
+            return _err(409, str(e))
+        names = DeviceInfo.__dataclass_fields__
+        dev = DeviceInfo(**{n: v for n, v in r["device"].items() if n in names})
+        sel = select_packages(rb, dev, r.get("installed") or [])
+        with ai_lock:
+            prof = store.load(k)
+        return advise(r, rb, sel, prof).to_dict()
+
+    @app.post("/advice/feedback")
+    def advice_feedback(body: FeedbackBody):
+        if body.action not in rb.actions:
+            return _err(400, f"Unknown action: {body.action}")
+        adb = adb_provider()
+        if adb is None:
+            return _err(409, NO_PHONE)
+        d = detect(adb, rb)
+        k = device_key(d.brand_id, d.model)
+        with ai_lock:
+            prof = store.load(k)
+            record_feedback(prof, body.action, body.accepted)
+            store.save(k, prof)
+        return {"ok": True}
 
     @app.get("/plan")
     def plan():
@@ -135,7 +191,21 @@ def create_app(adb_provider: Callable[[], object | None], rb: Rulebook, base_dir
         brand = rb.brands.get(device.brand_id)
         hint = " ".join(q["hint"] for q in brand.quirks) if brand and brand.quirks else BLOCKED_HINT
         fp = FixPlan(sorted(set(body.remove)), sorted(set(body.restrict)), list(dict.fromkeys(body.actions)))
-        return submit(lambda log: run_fixes(adb, rb, fp, backups, hint, log))
+        k = device_key(device.brand_id, device.model)
+
+        def go(log):
+            results = run_fixes(adb, rb, fp, backups, hint, log)
+            before = last_reports.get(k)
+            if before is not None and any(r.status == "ok" for r in results):
+                applied = list(fp.actions) + (["remove"] if fp.remove else []) + \
+                    (["restrict"] if fp.restrict else [])
+                with ai_lock:  # the next CHECK measures whether these helped
+                    prof = store.load(k)
+                    set_pending(prof, before, applied)
+                    store.save(k, prof)
+            return results
+
+        return submit(go)
 
     @app.post("/undo")
     def undo():

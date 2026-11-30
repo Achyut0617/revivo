@@ -31,6 +31,7 @@ class Rulebook:
     protected: frozenset[str]
     protected_prefixes: tuple[str, ...]
     actions: dict[str, dict] = field(default_factory=dict)
+    remedies: dict[str, dict] = field(default_factory=dict)
 
 
 def default_root() -> Path:
@@ -77,6 +78,7 @@ def load_rulebook(root: Path | None = None) -> Rulebook:
         protected=frozenset(prot["packages"]),
         protected_prefixes=tuple(prot["prefixes"]),
         actions=_load(root / "actions.json", sch / "actions.schema.json", "actions"),
+        remedies=_load(root / "remedies.json", sch / "remedies.schema.json", "remedies"),
     )
     for bid, lists in rb.overrides["brands"].items():
         if bid not in brands:
@@ -87,4 +89,8 @@ def load_rulebook(root: Path | None = None) -> Rulebook:
     for aid, a in rb.actions.items():
         if a["reversible"] and not a["undo"]:
             raise ValueError(f"actions: {aid} is reversible but has no undo")
+    for fid, rem in rb.remedies.items():
+        for r in rem["actions"]:
+            if r["action"] not in rb.actions:
+                raise ValueError(f"remedies: {fid} names unknown action '{r['action']}'")
     return rb
