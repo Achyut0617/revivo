@@ -17,17 +17,17 @@ and learns per phone from measured outcomes.
 ## Tasks (one commit each)
 - [x] 1. Design spec
 - [x] 2. This plan
-- [ ] 3. `revivo/engine/ai/findings.py` — `Finding`, `find_problems(report)` + tests
-- [ ] 4. `rulebook/remedies.json` + `schemas/remedies.schema.json`; `Rulebook.remedies`, loader checks + tests
-- [ ] 5. `revivo/engine/ai/suggest.py` — `Suggestion`, `build_suggestions(findings, rb, selection, brand_id)` + tests
-- [ ] 6. `revivo/engine/ai/rank.py` — `score()`, `rank()`, `why` text + tests
-- [ ] 7. `revivo/engine/ai/store.py` — `device_key()`, `ProfileStore` load/save, corrupt-file reset + tests
-- [ ] 8. `revivo/engine/ai/learn.py` — `benefit()`, `summarize()`, `record_outcome()`, `record_feedback()` + tests
-- [ ] 9. `revivo/engine/ai/advisor.py` — `advise()` and `Advice.plan` (FixPlan-shaped) + tests
-- [ ] 10. API: `GET /advice`, `POST /advice/feedback`, pending outcome on `/fix`, settled on `/check` + tests
-- [ ] 11. Report: `format_advice()`; GUI CHECK shows advice + tests
-- [ ] 12. Safety tests across the whole layer (smuggling protected / un-offered / unknown actions)
-- [ ] 13. README + STATUS
+- [x] 3. `revivo/engine/ai/findings.py` — `Finding`, `find_problems(report)` + tests
+- [x] 4. `rulebook/remedies.json` + `schemas/remedies.schema.json`; `Rulebook.remedies`, loader checks + tests
+- [x] 5. `revivo/engine/ai/suggest.py` — `Suggestion`, `build_suggestions(findings, rb, selection, brand_id)` + tests
+- [x] 6. `revivo/engine/ai/rank.py` — `score()`, `rank()`, `why` text + tests
+- [x] 7. `revivo/engine/ai/store.py` — `device_key()`, `ProfileStore` load/save, corrupt-file reset + tests
+- [x] 8. `revivo/engine/ai/learn.py` — `benefit()`, `summarize()`, `record_outcome()`, `record_feedback()` + tests
+- [x] 9. `revivo/engine/ai/advisor.py` — `advise()` and `Advice.plan` (FixPlan-shaped) + tests
+- [x] 10. API: `GET /advice`, `POST /advice/feedback`, pending outcome on `/fix`, settled on `/check` + tests
+- [x] 11. Report: `format_advice()`; GUI CHECK shows advice + tests
+- [x] 12. Safety tests across the whole layer (smuggling protected / un-offered / unknown actions)
+- [x] 13. README + STATUS
 
 ## Review focus
 1. A finding whose remedy names `remove` on a phone with nothing ticked → no empty suggestion.
