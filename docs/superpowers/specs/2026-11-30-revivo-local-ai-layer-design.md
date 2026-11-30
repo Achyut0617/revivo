@@ -52,8 +52,7 @@ user's confirmation, new actions outside the catalog, root actions.
 ```json
 {"storage_full": {"actions": [{"action": "trim_caches", "prior": 0.6}], "hints": ["…"]}}
 ```
-Loader rejects unknown finding ids is not needed (data-driven), but rejects any `action` that is not in
-`actions.json` and any `prior` outside 0–1.
+The loader rejects any `action` that is not in `actions.json` and any `prior` outside 0–1.
 
 ### Suggestions and ranking (`suggest.py`, `rank.py`)
 `Suggestion(action, title, packages, findings, prior, risk, reversible, timeout, score, why)`.
