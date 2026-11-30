@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": {
+    "type": "object",
+    "required": ["actions", "hints"],
+    "additionalProperties": false,
+    "properties": {
+      "actions": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": ["action", "prior"],
+          "additionalProperties": false,
+          "properties": {
+            "action": {"type": "string"},
+            "prior": {"type": "number", "minimum": 0, "maximum": 1}
+          }
+        }
+      },
+      "hints": {"type": "array", "items": {"type": "string"}}
+    }
+  }
+}
