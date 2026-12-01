@@ -1,4 +1,4 @@
-# Revivo — Status (2026-11-30)
+# Revivo — Status (2026-12-01)
 
 ## Achieved
 ### v1 (tested on one Redmi Note 11T 5G, HyperOS 1.0.1.0.TGBINXM)
@@ -34,6 +34,17 @@
 | Surfaces | Advice section in CHECK (GUI + saved report); `GET /advice`, `POST /advice/feedback` |
 | Quality | 248 automated tests (88 new for the AI layer, including safety tests) |
 
+### v2 project #3: Rust + Tauri desktop app
+| Area | Result |
+|---|---|
+| Engine lifecycle | Finds packaged `Revivo.exe` or `run.py`, attaches to a running engine or spawns one on a free port, waits for a working token, stops it on exit |
+| Crash safety | `--parent-pid` watchdog: engine exits when the app is killed (checked with `kill -9`) |
+| Screens | CHECK report + Advice with 👍/👎 feedback, FIX checklist + confirm, UNDO, DEEP CLEAN scan + confirm, live job log |
+| Security | Token stays in Rust; page talks only to Tauri commands; CSP self-only; capability `core:default` only |
+| Engine changes | `/plan` lists default FIX actions; `--api` runs without Tk |
+| Checked | Real Tauri app + real engine under Xvfb (Linux); UI flows with recorded engine data in Chrome |
+| Quality | 260 Python tests, 37 Rust tests, 12 UI tests; CI on Windows, macOS, Linux |
+
 ## Not achieved / limits
 | Item | Why |
 |---|---|
@@ -46,4 +57,8 @@
 | Benchmark vs other tools, before/after speed numbers | Not done |
 | AI learning on a real phone | Learning loop tested with fake ADB only; needs a few real FIX → CHECK cycles |
 | Learning across phones | By design each phone learns alone; nothing is shared |
-| GUI feedback buttons | Accept/reject is API-only for now; the Tauri app will add buttons |
+| Advice feedback in the classic window | 👍/👎 is in the desktop app only; the Tkinter window has none |
+| Desktop app on a real phone | Built and run on Linux with no phone attached; Windows/Mac builds come from CI, not yet tried by hand |
+| Desktop CHECK speed | CHECK then Advice reads the phone twice (the API has no combined call yet) |
+| Desktop CHECK report file | The classic window saves CHECK to `reports/`; the desktop app does not yet |
+| Installers / signing | Plain executables; no installer, code signing or auto-update; Mac/Linux need Python + the source for the engine |

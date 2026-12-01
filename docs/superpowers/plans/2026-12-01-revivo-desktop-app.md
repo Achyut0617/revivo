@@ -17,19 +17,19 @@ node's built-in test runner for UI helpers; pytest for the two engine additions.
 - All existing Python tests keep passing.
 
 ## Tasks (one commit each)
-- [ ] 1. Design spec
-- [ ] 2. This plan
-- [ ] 3. `desktop/` Cargo workspace; `revivo-core::types` (serde types for every endpoint) + tests
-- [ ] 4. `revivo-core::config` — engine locator, base dir, token file, free port + tests
-- [ ] 5. `revivo-core::client` — blocking client, token + Host headers, error mapping + tests
-- [ ] 6. `revivo-core::jobs` — poll `/jobs/{id}`, new log lines once, timeout + tests
-- [ ] 7. `revivo-core::engine` — attach-or-spawn, wait ready, stop on drop + tests
-- [ ] 8. API: `GET /plan` returns the default catalog actions for the brand + tests
-- [ ] 9. Engine: `--parent-pid` watchdog + tests
-- [ ] 10. `src-tauri` shell: state, one command per endpoint, job-log events, CSP, capabilities
-- [ ] 11. UI: layout, phone line, CHECK report and Advice with 👍 / 👎 + node tests
-- [ ] 12. UI: FIX checklist + confirm, UNDO, DEEP CLEAN scan + confirm, live log + node tests
-- [ ] 13. CI workflow (tests + Tauri build on 3 OSes), README + STATUS
+- [x] 1. Design spec
+- [x] 2. This plan
+- [x] 3. `desktop/` Cargo workspace; `revivo-core::types` (serde types for every endpoint) + tests
+- [x] 4. `revivo-core::config` — engine locator, base dir, token file, free port + tests
+- [x] 5. `revivo-core::client` — blocking client, token + Host headers, error mapping + tests
+- [x] 6. `revivo-core::jobs` — poll `/jobs/{id}`, new log lines once, timeout + tests
+- [x] 7. `revivo-core::engine` — attach-or-spawn, wait ready, stop on drop + tests
+- [x] 8. API: `GET /plan` returns the default catalog actions for the brand + tests
+- [x] 9. Engine: `--parent-pid` watchdog + tests
+- [x] 10. `src-tauri` shell: state, one command per endpoint, job-log events, CSP, capabilities
+- [x] 11. UI: layout, phone line, CHECK report and Advice with 👍 / 👎 + node tests
+- [x] 12. UI: FIX checklist + confirm, UNDO, DEEP CLEAN scan + confirm, live log + node tests
+- [x] 13. CI workflow (tests + Tauri build on 3 OSes), README + STATUS
 
 ## Review focus
 1. Stale token file from the last run → client keeps re-reading until 200, never uses it blindly.
