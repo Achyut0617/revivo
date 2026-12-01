@@ -1,11 +1,9 @@
 """Tkinter GUI: CHECK / FIX (checklist) / UNDO / DEEP CLEAN, for any supported brand."""
 from __future__ import annotations
 
-import sys
 import threading
 import tkinter as tk
 from dataclasses import fields
-from pathlib import Path
 from tkinter import messagebox, scrolledtext
 
 from revivo.engine.ai.advisor import advise
@@ -19,12 +17,7 @@ from revivo.engine.fixes import BLOCKED_HINT, FixPlan, plan_from_selection, run_
 from revivo.engine.report import device_lines, format_advice, format_report, format_steps, save_report
 from revivo.engine.rulebook import load_rulebook
 from revivo.engine.selection import Selection, select_packages
-
-
-def app_base() -> Path:
-    if getattr(sys, "frozen", False):
-        return Path(sys.executable).resolve().parent
-    return Path(__file__).resolve().parent.parent.parent
+from revivo.paths import app_base  # noqa: F401  (re-exported for older imports)
 
 
 def fix_summary(plan: FixPlan) -> str:

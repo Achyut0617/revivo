@@ -274,7 +274,7 @@ def write_token(base_dir: Path) -> tuple[str, Path]:
     return token, f
 
 
-def serve(base_dir: Path, port: int = 8765) -> None:
+def serve(base_dir: Path, port: int = 8765, parent_pid: int | None = None) -> None:
     import uvicorn
 
     from revivo.engine.adb import Adb, device_status, find_adb
@@ -289,6 +289,10 @@ def serve(base_dir: Path, port: int = 8765) -> None:
             return None
         serial, _ = device_status(Adb(path).devices())
         return Adb(path, serial) if serial else None
+
+    if parent_pid:
+        from revivo.api.watchdog import watch_parent
+        watch_parent(parent_pid)
 
     token, f = write_token(base_dir)
     print(f"Revivo API on http://127.0.0.1:{port}  (token in {f})")
