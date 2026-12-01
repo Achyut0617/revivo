@@ -2,9 +2,38 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Revivo — Phone Doctor</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
 </head>
 <body>
-  <p id="engine">Starting the Revivo engine…</p>
+  <header class="top">
+    <div class="brand"><span class="mark">✚</span> Revivo <small>Phone Doctor</small></div>
+    <div id="phone" class="phone" aria-live="polite">Looking for a phone…</div>
+  </header>
+
+  <nav class="actions" aria-label="Main actions">
+    <button id="btn-check" class="primary" title="Health check: storage, RAM, battery, heat, apps, advice">CHECK</button>
+  </nav>
+
+  <main id="view" tabindex="-1">
+    <section class="welcome">
+      <h1>Plug in your phone and press CHECK</h1>
+      <ol>
+        <li>Settings → About phone → tap <b>Build number</b> (Xiaomi: <b>OS version</b>) 7 times.</li>
+        <li>Developer options → <b>USB debugging</b> ON. Xiaomi also needs <b>USB debugging (Security settings)</b>.</li>
+        <li>Set USB to <b>File transfer</b>, unlock the phone and tap <b>Allow</b>.</li>
+      </ol>
+      <p class="muted">Nothing on the phone changes until you confirm a FIX or DEEP CLEAN.</p>
+    </section>
+  </main>
+
+  <footer class="bottom">
+    <span id="engine" class="engine starting">Starting the Revivo engine…</span>
+    <button id="btn-restart" class="link" hidden>Restart engine</button>
+    <span id="busy" class="busy" hidden></span>
+  </footer>
 </body>
 </html>
