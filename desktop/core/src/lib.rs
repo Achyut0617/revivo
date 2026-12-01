@@ -2,3 +2,4 @@
 //! unit-tested with `cargo test -p revivo-core`. The Tauri shell is a thin layer on top.
 
 pub mod types;
+pub mod config;
