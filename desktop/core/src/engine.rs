@@ -162,7 +162,7 @@ mod tests {
 
     /// A tiny stand-in for `run.py --api`, so these tests don't need the real engine's packages.
     const FAKE: &str = r#"
-import os, sys, time, http.server
+import os, sys, time, http.server, socketserver
 mode = os.environ.get("FAKE_MODE", "ok")
 port = int(sys.argv[sys.argv.index("--port") + 1])
 assert "--parent-pid" in sys.argv and "--api" in sys.argv
@@ -180,7 +180,11 @@ class H(http.server.BaseHTTPRequestHandler):
         ok = self.headers.get("X-Revivo-Token") == token
         self.send_response(200 if ok else 401); self.send_header("Content-Type", "application/json"); self.end_headers()
         self.wfile.write(b'{"serial": null, "message": "No phone"}' if ok else b'{"error": "bad token"}')
-srv = http.server.HTTPServer(("127.0.0.1", port), H)
+class S(http.server.HTTPServer):
+    def server_bind(self):  # skip HTTPServer's getfqdn(): reverse DNS can hang ~30 s on macOS runners
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = "127.0.0.1", port
+srv = S(("127.0.0.1", port), H)
 if mode == "stale":
     time.sleep(0.6)
 open(".revivo/token", "w").write(token)
