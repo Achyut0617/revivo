@@ -1,0 +1,13 @@
+{
+ "ticked": [
+  {
+   "package": "com.miui.msa.global",
+   "action": "remove",
+   "source": "tested",
+   "removal": "Recommended",
+   "description": "System ads service (shows ads in MIUI/HyperOS apps)",
+   "warning": null
+  }
+ ],
+ "unticked": []
+}

@@ -1,0 +1,35 @@
+{
+ "status": "done",
+ "log": [
+  "Animation window_animation_scale -> 0.5 ...",
+  "  ok",
+  "Animation transition_animation_scale -> 0.5 ...",
+  "  ok",
+  "Animation animator_duration_scale -> 0.5 ...",
+  "  ok",
+  "Remove com.miui.msa.global ...",
+  "  ok"
+ ],
+ "results": [
+  {
+   "name": "Animation window_animation_scale -> 0.5",
+   "status": "ok",
+   "detail": "done"
+  },
+  {
+   "name": "Animation transition_animation_scale -> 0.5",
+   "status": "ok",
+   "detail": "done"
+  },
+  {
+   "name": "Animation animator_duration_scale -> 0.5",
+   "status": "ok",
+   "detail": "done"
+  },
+  {
+   "name": "Remove com.miui.msa.global",
+   "status": "ok",
+   "detail": "Success"
+  }
+ ]
+}
