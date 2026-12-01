@@ -9,5 +9,27 @@
    "warning": null
   }
  ],
- "unticked": []
+ "unticked": [],
+ "actions": [
+  {
+   "id": "anim_half",
+   "title": "Animations 0.5x",
+   "risk": "safe"
+  },
+  {
+   "id": "trim_caches",
+   "title": "Clear app caches",
+   "risk": "safe"
+  },
+  {
+   "id": "fstrim",
+   "title": "Storage trim (fstrim)",
+   "risk": "safe"
+  },
+  {
+   "id": "recompile",
+   "title": "Recompile apps (takes 10-20 min)",
+   "risk": "safe"
+  }
+ ]
 }

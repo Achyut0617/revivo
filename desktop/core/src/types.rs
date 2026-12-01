@@ -195,8 +195,11 @@ mod tests {
         assert_eq!(p.ticked[0].package, "com.miui.msa.global");
         assert_eq!(p.ticked[0].action, "remove");
         assert!(p.ticked[0].warning.is_none());
+        let ids: Vec<&str> = p.actions.iter().map(|a| a.id.as_str()).collect();
+        assert_eq!(ids, ["anim_half", "trim_caches", "fstrim", "recompile"]);
         // engines from before the desktop app have no "actions" key
-        assert!(p.actions.is_empty() || p.actions.iter().all(|a| !a.id.is_empty()));
+        let old: Plan = serde_json::from_str(r#"{"ticked": [], "unticked": []}"#).unwrap();
+        assert!(old.actions.is_empty());
     }
 
     #[test]

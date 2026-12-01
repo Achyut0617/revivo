@@ -116,6 +116,30 @@ def test_plan(setup):
     assert [c["package"] for c in j["ticked"]] == ["com.miui.msa.global"] and j["unticked"] == []
 
 
+def test_plan_lists_default_catalog_actions(setup):
+    client, _, _ = setup
+    acts = client.get("/plan", headers=H).json()["actions"]
+    assert [a["id"] for a in acts] == ["anim_half", "trim_caches", "fstrim", "recompile"]
+    assert all(set(a) == {"id", "title", "risk"} and a["title"] for a in acts)
+    assert all(a["id"] in RB.actions and RB.actions[a["id"]]["kind"] in ("setting", "shell") for a in acts)
+
+
+def test_plan_actions_respect_brand_limits(tmp_path):
+    rb = load_rulebook()
+    rb.actions["fstrim"] = dict(rb.actions["fstrim"], brands=["samsung"])  # pretend fstrim is Samsung-only
+    app = create_app(lambda: phone(), rb, tmp_path, TOKEN)
+    c = TestClient(app, base_url="http://127.0.0.1:8765")
+    ids = [a["id"] for a in c.get("/plan", headers=H).json()["actions"]]
+    assert "fstrim" not in ids and "anim_half" in ids
+
+
+def test_plan_actions_are_accepted_by_fix(setup):
+    client, _, _ = setup
+    ids = [a["id"] for a in client.get("/plan", headers=H).json()["actions"]]
+    r = client.post("/fix", json={"remove": [], "restrict": [], "actions": ids}, headers=H)
+    assert r.status_code == 200 and wait(client, r.json()["job"])["status"] == "done"
+
+
 def test_fix_rejects_unselected_package(setup):
     client, state, _ = setup
     r = client.post("/fix", json={"remove": ["com.android.phone"], "restrict": [], "actions": []}, headers=H)

@@ -25,7 +25,7 @@ from revivo.engine.ai.store import ProfileStore, device_key
 from revivo.engine.checks import run_checks
 from revivo.engine.deepclean import CleanItem, clean, is_allowed_path, removed_packages, scan
 from revivo.engine.detect import DeviceInfo, detect
-from revivo.engine.fixes import BLOCKED_HINT, FixPlan, run_fixes, undo_all
+from revivo.engine.fixes import BLOCKED_HINT, DEFAULT_ACTIONS, FixPlan, run_fixes, undo_all
 from revivo.engine.rulebook import Rulebook
 from revivo.engine.selection import select_packages
 
@@ -102,6 +102,15 @@ def create_app(adb_provider: Callable[[], object | None], rb: Rulebook, base_dir
             if pm.ok else []
         return device, select_packages(rb, device, installed)
 
+    def default_actions(brand_id: str) -> list[dict]:
+        """The default FIX actions that are in the catalog and apply to this brand, in FIX order."""
+        out = []
+        for a in DEFAULT_ACTIONS:
+            v = rb.actions.get(a)
+            if v and v["kind"] in ("setting", "shell") and (v.get("brands", "all") == "all" or brand_id in v["brands"]):
+                out.append({"id": a, "title": v["title"], "risk": v["risk"]})
+        return out
+
     def key_of(d: dict) -> str:
         return device_key(d.get("brand_id", ""), d.get("model", ""))
 
@@ -170,8 +179,9 @@ def create_app(adb_provider: Callable[[], object | None], rb: Rulebook, base_dir
         adb = adb_provider()
         if adb is None:
             return _err(409, NO_PHONE)
-        _, sel = phone_state(adb)
-        return {"ticked": [c.to_dict() for c in sel.ticked], "unticked": [c.to_dict() for c in sel.unticked]}
+        device, sel = phone_state(adb)
+        return {"ticked": [c.to_dict() for c in sel.ticked], "unticked": [c.to_dict() for c in sel.unticked],
+                "actions": default_actions(device.brand_id)}
 
     @app.post("/fix")
     def fix(body: FixBody):
