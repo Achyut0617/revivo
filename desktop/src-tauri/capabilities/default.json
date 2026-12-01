@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "The main window may only use Revivo's own commands and core events. No shell, fs or http.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

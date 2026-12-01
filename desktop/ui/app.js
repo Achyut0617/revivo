@@ -1,0 +1,383 @@
+// Revivo desktop UI. Every engine call goes through a Tauri command; this page never sees the
+// engine's port or token. All text from the engine is inserted with textContent (no innerHTML).
+
+import {
+  KIND_LABEL, buildFixBody, cleanPaths, cleanTotal, fixConfirmText, fixSummary, phoneLine, reportRows, scoreClass,
+  sizeText, sortFindings, stepSummary, topApps, topSuggestions, verb,
+} from "./logic.js";
+
+const { invoke } = window.__TAURI__.core;
+const { listen } = window.__TAURI__.event;
+
+const $ = (id) => document.getElementById(id);
+const view = $("view");
+
+/** Tiny element builder: el("p", { class: "x", onclick: fn }, "text", child). */
+export function el(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (v === undefined || v === null || v === false) continue;
+    if (k === "class") e.className = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const kid of kids.flat()) {
+    if (kid === null || kid === undefined || kid === false) continue;
+    e.append(kid instanceof Node ? kid : String(kid));
+  }
+  return e;
+}
+
+export function show(...nodes) {
+  view.replaceChildren(...nodes);
+  view.scrollTop = 0;
+}
+
+export function errorCard(title, err) {
+  return el("section", { class: "card error" }, el("h2", {}, title), el("p", {}, String(err)));
+}
+
+// ---- busy state -------------------------------------------------------------------------------
+
+let busy = false;
+let engineReady = false;
+
+export function setBusy(label) {
+  busy = Boolean(label);
+  $("busy").hidden = !busy;
+  $("busy").textContent = label || "";
+  document.querySelectorAll(".actions button").forEach((b) => (b.disabled = busy || !engineReady));
+}
+
+export const isBusy = () => busy;
+
+// ---- engine + phone line ----------------------------------------------------------------------
+
+function applyEngine(s) {
+  engineReady = s.ready;
+  const e = $("engine");
+  e.className = "engine " + (s.ready ? "ready" : s.error ? "failed" : "starting");
+  e.textContent = s.ready
+    ? `Engine ready${s.spawned ? "" : " (using the one already running)"}`
+    : s.error || "Starting the Revivo engine…";
+  $("btn-restart").hidden = !s.error;
+  setBusy(busy ? $("busy").textContent : "");
+  if (s.ready) refreshPhone();
+}
+
+async function refreshPhone() {
+  if (!engineReady || busy) return;
+  try {
+    const d = await invoke("devices");
+    $("phone").textContent = d.message;
+    $("phone").classList.toggle("connected", Boolean(d.serial));
+  } catch (err) {
+    $("phone").textContent = String(err);
+    $("phone").classList.remove("connected");
+  }
+}
+
+// ---- CHECK + Advice -----------------------------------------------------------------------------
+
+function feedbackButtons(action) {
+  const note = el("span", { class: "thanks" });
+  const send = async (accepted, me, other) => {
+    me.disabled = other.disabled = true;
+    try {
+      await invoke("feedback", { action, accepted });
+      note.textContent = accepted ? "Thanks — ranked higher next time." : "Thanks — ranked lower next time.";
+    } catch (err) {
+      note.textContent = String(err);
+      me.disabled = other.disabled = false;
+    }
+  };
+  const up = el("button", { class: "small", title: "Useful suggestion" }, "👍");
+  const down = el("button", { class: "small", title: "Not useful" }, "👎");
+  up.addEventListener("click", () => send(true, up, down));
+  down.addEventListener("click", () => send(false, down, up));
+  return [up, down, note];
+}
+
+function adviceCard(advice, err) {
+  const card = el("section", { class: "card" }, el("h2", {}, "Advice (worked out on this computer)"));
+  if (err) {
+    card.append(el("p", { class: "warn" }, String(err)));
+    return card;
+  }
+  const findings = sortFindings(advice.findings);
+  if (!findings.length) {
+    card.append(el("p", {}, "No problems found."));
+    return card;
+  }
+  card.append(
+    el("ul", { class: "plain" },
+      findings.map((f) =>
+        el("li", {}, el("span", { class: `sev ${f.severity}` }, f.severity), el("span", { class: "grow" }, f.title), el("span", { class: "why" }, f.evidence)),
+      ),
+    ),
+  );
+  const sugg = topSuggestions(advice);
+  if (sugg.length) {
+    card.append(
+      el("h2", { style: "margin-top:14px" }, "Best fixes first"),
+      el("p", { class: "muted" }, "FIX asks before changing anything. Tell the advisor which suggestions help:"),
+      el("ol", { class: "plain" },
+        sugg.map((s) =>
+          el("li", {},
+            el("span", { class: "grow" }, el("b", {}, s.title), el("br"), el("span", { class: "why" }, s.why)),
+            el("span", { class: "tag" }, s.risk),
+            s.reversible ? null : el("span", { class: "tag" }, "can't undo"),
+            ...feedbackButtons(s.action),
+          ),
+        ),
+      ),
+    );
+  }
+  for (const h of advice.hints || []) card.append(el("p", { class: "muted" }, `Tip: ${h}`));
+  return card;
+}
+
+export function renderCheck(r, advice, adviceErr) {
+  const cls = scoreClass(r.score);
+  const head = el("section", { class: "card grid" },
+    el("div", { class: "score" }, el("div", { class: `n ${cls}` }, r.score ?? "?"), el("div", { class: "muted" }, "score / 100")),
+    el("div", {},
+      el("h2", {}, phoneLine(r.device)),
+      r.device && r.device.brand_status ? el("p", { class: "muted" }, `Support: ${r.device.brand_status}`) : null,
+      el("table", { class: "rows" },
+        reportRows(r).map(([k, v, warn]) => el("tr", {}, el("td", {}, k), el("td", { class: warn ? "warn" : null }, v))),
+      ),
+    ),
+  );
+  const quirks = (r.quirks || []).map((q) => el("p", { class: "muted" }, `Note for this brand: ${q}`));
+  const apps = topApps(r);
+  const big = el("section", { class: "card" }, el("h2", {}, "Biggest apps"),
+    apps.length
+      ? el("table", { class: "rows" }, apps.map(([p, s]) => el("tr", {}, el("td", {}, s), el("td", {}, p))))
+      : el("p", { class: "muted" }, "unavailable"));
+  show(head, ...quirks, adviceCard(advice, adviceErr), big);
+}
+
+async function doCheck() {
+  setBusy("Checking the phone…");
+  try {
+    const r = await invoke("check");
+    $("phone").textContent = phoneLine(r.device) || $("phone").textContent;
+    let advice = null;
+    let adviceErr = null;
+    setBusy("Working out advice…");
+    try {
+      advice = await invoke("advice");
+    } catch (err) {
+      adviceErr = err;
+    }
+    renderCheck(r, advice, adviceErr);
+  } catch (err) {
+    show(errorCard("CHECK failed", err));
+  } finally {
+    setBusy("");
+  }
+}
+
+// ---- confirm dialog -----------------------------------------------------------------------------
+
+/** Modal yes/no. Resolves true only if the user presses the OK button. */
+export function ask(title, text, okLabel = "OK", danger = false) {
+  const d = $("ask");
+  $("ask-title").textContent = title;
+  $("ask-text").textContent = text;
+  $("ask-yes").textContent = okLabel;
+  $("ask-yes").classList.toggle("danger", danger);
+  d.returnValue = "no";
+  return new Promise((resolve) => {
+    d.addEventListener("close", () => resolve(d.returnValue === "yes"), { once: true });
+    d.showModal();
+    $("ask-no").focus();
+  });
+}
+
+// ---- jobs with live log -------------------------------------------------------------------------
+
+let logSink = null;
+listen("job-log", (e) => {
+  if (logSink) {
+    logSink.textContent += e.payload.line + "\n";
+    logSink.scrollTop = logSink.scrollHeight;
+  }
+});
+
+/** Run a FIX / UNDO / clean command, showing its log live, then its step results. */
+async function runJob(title, label, cmd, args) {
+  const log = el("pre", { class: "log" });
+  const card = el("section", { class: "card" }, el("h2", {}, title), log);
+  show(card);
+  logSink = log;
+  setBusy(label);
+  try {
+    const job = await invoke(cmd, args);
+    const results = job.results || [];
+    const head = job.status === "error" ? "Stopped with an error — see the log above." : `Done: ${stepSummary(results) || "nothing to do"}.`;
+    card.append(
+      el("h2", { style: "margin-top:14px" }, head),
+      results.length
+        ? el("ul", { class: "plain result" },
+            results.map((r) =>
+              el("li", {}, el("span", { class: `st ${r.status}` }, r.status), el("span", { class: "grow" }, r.name),
+                r.status === "ok" ? null : el("span", { class: "why" }, r.detail)),
+            ),
+          )
+        : null,
+      el("p", { class: "muted" }, "Run CHECK again to see what changed; the advisor learns from it."),
+    );
+  } catch (err) {
+    card.append(el("p", { class: "warn" }, String(err)));
+  } finally {
+    logSink = null;
+    setBusy("");
+  }
+}
+
+// ---- FIX ----------------------------------------------------------------------------------------
+
+function pickRow(checked, onchange, ...kids) {
+  const box = el("input", { type: "checkbox", checked });
+  box.addEventListener("change", () => onchange(box));
+  return el("label", { class: "pick" }, box, el("span", { class: "grow" }, ...kids));
+}
+
+export function renderFix(plan) {
+  const pkgs = new Set(plan.ticked.map((c) => c.package));
+  const acts = new Set((plan.actions || []).map((a) => a.id));
+  const sum = el("span", { class: "sum" });
+  const apply = el("button", { class: "primary" }, "Apply FIX…");
+  const refresh = () => {
+    const body = buildFixBody(plan, pkgs, acts);
+    sum.textContent = `${fixSummary(body)} · ${body.actions.length} speed-up${body.actions.length === 1 ? "" : "s"}`;
+    apply.disabled = isBusy() || (!body.remove.length && !body.restrict.length && !body.actions.length);
+  };
+  const appRow = (c) =>
+    pickRow(pkgs.has(c.package), (box) => {
+      box.checked ? pkgs.add(c.package) : pkgs.delete(c.package);
+      refresh();
+    },
+    el("b", {}, `${verb(c.action)}: `), el("span", { class: "pkg" }, c.package),
+    c.description ? el("span", { class: "why" }, ` — ${c.description.slice(0, 110)}`) : null,
+    c.warning ? el("div", { class: "w" }, `⚠ ${c.warning}`) : null);
+  const section = (title, list) =>
+    el("section", { class: "card" }, el("h2", {}, `${title} (${list.length})`),
+      list.length ? list.map(appRow) : el("p", { class: "muted" }, "(none)"));
+
+  apply.addEventListener("click", async () => {
+    const body = buildFixBody(plan, pkgs, acts);
+    if (await ask("Apply fixes?", fixConfirmText(body, plan), "Apply")) {
+      await runJob("FIX", "Fixing… keep the phone connected", "fix", { body });
+    }
+  });
+
+  show(
+    el("p", { class: "muted" },
+      "Ticked = recommended for this phone. Optional apps: tick only if you are sure you don't use them. " +
+      "Every app and setting change can be undone with UNDO."),
+    section("Recommended", plan.ticked),
+    section("Optional", plan.unticked),
+    el("section", { class: "card" }, el("h2", {}, "Speed-ups"),
+      (plan.actions || []).length
+        ? plan.actions.map((a) =>
+            pickRow(true, (box) => {
+              box.checked ? acts.add(a.id) : acts.delete(a.id);
+              refresh();
+            }, el("b", {}, a.title), " ", el("span", { class: "tag" }, a.risk)))
+        : el("p", { class: "muted" }, "This engine version doesn't list speed-ups; update Revivo.")),
+    el("div", { class: "bar" }, sum, apply),
+  );
+  refresh();
+}
+
+async function doFix() {
+  setBusy("Reading the app list…");
+  try {
+    const plan = await invoke("plan");
+    setBusy("");
+    renderFix(plan);
+  } catch (err) {
+    setBusy("");
+    show(errorCard("FIX", err));
+  }
+}
+
+// ---- UNDO ---------------------------------------------------------------------------------------
+
+async function doUndo() {
+  if (await ask("Undo?", "Restore every app and setting Revivo changed?", "Undo")) {
+    await runJob("UNDO", "Restoring…", "undo", {});
+  }
+}
+
+// ---- DEEP CLEAN ---------------------------------------------------------------------------------
+
+export function renderClean(items) {
+  const picked = new Set(items.map((i) => i.path));
+  const sum = el("span", { class: "sum" });
+  const del = el("button", { class: "primary" }, "Delete selected…");
+  const refresh = () => {
+    const n = cleanPaths(items, picked).length;
+    sum.textContent = `${n} of ${items.length} selected · ${sizeText(cleanTotal(items, picked))}`;
+    del.disabled = isBusy() || n === 0;
+  };
+  del.addEventListener("click", async () => {
+    const paths = cleanPaths(items, picked);
+    const total = sizeText(cleanTotal(items, picked));
+    const msg = `Delete ${paths.length} items (${total})?\n\nDeleted files can't be restored (UNDO does not cover deep clean).`;
+    if (await ask("Delete?", msg, "Delete", true)) {
+      await runJob("DEEP CLEAN", "Deleting…", "deepclean_clean", { paths });
+    }
+  });
+  show(
+    el("p", { class: "muted" },
+      "These are caches, thumbnails, logs and leftovers of removed apps. Your photos, videos, WhatsApp media, " +
+      "downloads, documents and music are never included."),
+    el("section", { class: "card" }, el("h2", {}, "Found"),
+      items.map((i) =>
+        pickRow(true, (box) => {
+          box.checked ? picked.add(i.path) : picked.delete(i.path);
+          refresh();
+        }, el("span", { class: "size" }, sizeText(i.kb)), "  ", el("span", { class: "tag" }, KIND_LABEL[i.kind] || i.kind), " ",
+        el("span", { class: "pkg" }, i.path)))),
+    el("div", { class: "bar" }, sum, del),
+  );
+  refresh();
+}
+
+async function doClean() {
+  setBusy("Scanning for junk…");
+  try {
+    const items = await invoke("deepclean_scan");
+    setBusy("");
+    if (!items.length) show(el("section", { class: "card" }, el("h2", {}, "Deep clean"), el("p", {}, "Nothing to clean.")));
+    else renderClean(items);
+  } catch (err) {
+    setBusy("");
+    show(errorCard("DEEP CLEAN", err));
+  }
+}
+
+// ---- wiring -----------------------------------------------------------------------------------
+
+$("btn-check").addEventListener("click", doCheck);
+$("btn-fix").addEventListener("click", doFix);
+$("btn-undo").addEventListener("click", doUndo);
+$("btn-clean").addEventListener("click", doClean);
+$("btn-restart").addEventListener("click", async () => {
+  $("btn-restart").hidden = true;
+  applyEngine({ ready: false, error: null });
+  try {
+    applyEngine(await invoke("restart_engine"));
+  } catch (err) {
+    applyEngine({ ready: false, error: String(err) });
+  }
+});
+
+listen("engine", (e) => applyEngine(e.payload));
+invoke("engine_status").then(applyEngine);
+setInterval(refreshPhone, 5000);
+setBusy("");

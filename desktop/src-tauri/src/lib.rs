@@ -1,0 +1,220 @@
+//! Tauri shell: starts the engine, exposes one command per engine endpoint, streams job logs.
+//!
+//! The web view never sees the engine's port or token: it can only call the commands below, and
+//! the capability file gives it nothing else (no shell, fs or http plugins).
+
+use std::sync::Mutex;
+
+use revivo_core::client::Client;
+use revivo_core::config::{locate_engine_here, DEFAULT_PORT};
+use revivo_core::engine::{Engine, START_TIMEOUT};
+use revivo_core::jobs::{wait_job, Poll};
+use revivo_core::types::*;
+use serde::Serialize;
+use tauri::{AppHandle, Emitter, Manager, RunEvent, State};
+
+#[derive(Default)]
+struct AppState {
+    engine: Mutex<Option<Engine>>,
+    /// Why the engine is not available, if it isn't (shown in the UI).
+    error: Mutex<Option<String>>,
+    /// Only one FIX / UNDO / clean at a time, like the engine's single worker.
+    busy: Mutex<bool>,
+}
+
+#[derive(Clone, Serialize)]
+struct EngineStatus {
+    ready: bool,
+    starting: bool,
+    error: Option<String>,
+    /// true if this app started the engine; false if it found one already running
+    spawned: bool,
+}
+
+#[derive(Clone, Serialize)]
+struct JobLine<'a> {
+    line: &'a str,
+}
+
+fn status(state: &AppState) -> EngineStatus {
+    let engine = state.engine.lock().unwrap();
+    let error = state.error.lock().unwrap().clone();
+    EngineStatus {
+        ready: engine.is_some(),
+        starting: engine.is_none() && error.is_none(),
+        error,
+        spawned: engine.as_ref().is_some_and(Engine::spawned),
+    }
+}
+
+/// Locate and start (or attach to) the engine, then tell the window.
+fn start_engine(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    let result = locate_engine_here().and_then(|spec| Engine::start(&spec, Some(DEFAULT_PORT), START_TIMEOUT));
+    match result {
+        Ok(e) => {
+            *state.engine.lock().unwrap() = Some(e);
+            *state.error.lock().unwrap() = None;
+        }
+        Err(msg) => *state.error.lock().unwrap() = Some(msg),
+    }
+    let _ = app.emit("engine", status(&state));
+}
+
+fn client(state: &AppState) -> Result<Client, String> {
+    if let Some(e) = state.engine.lock().unwrap().as_ref() {
+        return Ok(e.client().clone());
+    }
+    Err(state.error.lock().unwrap().clone().unwrap_or_else(|| "Revivo engine is still starting…".into()))
+}
+
+/// Run a blocking engine call off the main thread.
+async fn blocking<T, F>(state: &AppState, f: F) -> Result<T, String>
+where
+    T: Send + 'static,
+    F: FnOnce(Client) -> Result<T, String> + Send + 'static,
+{
+    let c = client(state)?;
+    tauri::async_runtime::spawn_blocking(move || f(c)).await.map_err(|e| e.to_string())?
+}
+
+/// Start a job with `start`, then follow it, emitting each log line as a `job-log` event.
+async fn run_job<F>(app: AppHandle, state: &AppState, start: F) -> Result<Job, String>
+where
+    F: FnOnce(&Client) -> Result<JobRef, revivo_core::client::ClientError> + Send + 'static,
+{
+    {
+        let mut busy = state.busy.lock().unwrap();
+        if *busy {
+            return Err("Another FIX, UNDO or DEEP CLEAN is still running.".into());
+        }
+        *busy = true;
+    }
+    let c = client(state);
+    let out = match c {
+        Ok(c) => tauri::async_runtime::spawn_blocking(move || {
+            let job = start(&c).map_err(|e| e.to_string())?;
+            wait_job(&c, &job.job, Poll::default(), &mut |line| {
+                let _ = app.emit("job-log", JobLine { line });
+            })
+            .map_err(|e| e.to_string())
+        })
+        .await
+        .map_err(|e| e.to_string())
+        .and_then(|r| r),
+        Err(e) => Err(e),
+    };
+    *state.busy.lock().unwrap() = false;
+    out
+}
+
+#[tauri::command]
+fn engine_status(state: State<'_, AppState>) -> EngineStatus {
+    status(&state)
+}
+
+#[tauri::command]
+async fn restart_engine(app: AppHandle, state: State<'_, AppState>) -> Result<EngineStatus, String> {
+    if *state.busy.lock().unwrap() {
+        return Err("Wait for the running job to finish first.".into());
+    }
+    if let Some(mut old) = state.engine.lock().unwrap().take() {
+        old.stop();
+    }
+    *state.error.lock().unwrap() = None;
+    let a = app.clone();
+    tauri::async_runtime::spawn_blocking(move || start_engine(&a)).await.map_err(|e| e.to_string())?;
+    Ok(status(&state))
+}
+
+#[tauri::command]
+async fn devices(state: State<'_, AppState>) -> Result<Devices, String> {
+    blocking(&state, |c| c.devices().map_err(|e| e.to_string())).await
+}
+
+#[tauri::command]
+async fn check(state: State<'_, AppState>) -> Result<Report, String> {
+    blocking(&state, |c| c.check().map_err(|e| e.to_string())).await
+}
+
+#[tauri::command]
+async fn advice(state: State<'_, AppState>) -> Result<Advice, String> {
+    blocking(&state, |c| c.advice().map_err(|e| e.to_string())).await
+}
+
+#[tauri::command]
+async fn feedback(state: State<'_, AppState>, action: String, accepted: bool) -> Result<(), String> {
+    let fb = Feedback { action, accepted };
+    blocking(&state, move |c| c.feedback(&fb).map(|_| ()).map_err(|e| e.to_string())).await
+}
+
+#[tauri::command]
+async fn plan(state: State<'_, AppState>) -> Result<Plan, String> {
+    blocking(&state, |c| c.plan().map_err(|e| e.to_string())).await
+}
+
+#[tauri::command]
+async fn fix(app: AppHandle, state: State<'_, AppState>, body: FixBody) -> Result<Job, String> {
+    if body.is_empty() {
+        return Err("Nothing selected.".into());
+    }
+    run_job(app, &state, move |c| c.fix(&body)).await
+}
+
+#[tauri::command]
+async fn undo(app: AppHandle, state: State<'_, AppState>) -> Result<Job, String> {
+    run_job(app, &state, |c| c.undo()).await
+}
+
+#[tauri::command]
+async fn deepclean_scan(state: State<'_, AppState>) -> Result<Vec<CleanItem>, String> {
+    blocking(&state, |c| c.deepclean_scan().map_err(|e| e.to_string())).await
+}
+
+#[tauri::command]
+async fn deepclean_clean(app: AppHandle, state: State<'_, AppState>, paths: Vec<String>) -> Result<Job, String> {
+    if paths.is_empty() {
+        return Err("Nothing selected.".into());
+    }
+    let body = CleanBody { paths };
+    run_job(app, &state, move |c| c.deepclean_clean(&body)).await
+}
+
+#[tauri::command]
+async fn reports(state: State<'_, AppState>) -> Result<Vec<String>, String> {
+    blocking(&state, |c| c.reports().map_err(|e| e.to_string())).await
+}
+
+pub fn run() {
+    let app = tauri::Builder::default()
+        .manage(AppState::default())
+        .setup(|app| {
+            let handle = app.handle().clone();
+            std::thread::spawn(move || start_engine(&handle)); // window shows at once; UI waits for "engine"
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            engine_status,
+            restart_engine,
+            devices,
+            check,
+            advice,
+            feedback,
+            plan,
+            fix,
+            undo,
+            deepclean_scan,
+            deepclean_clean,
+            reports
+        ])
+        .build(tauri::generate_context!())
+        .expect("error while building Revivo");
+
+    app.run(|handle, event| {
+        if let RunEvent::Exit = event {
+            if let Some(mut e) = handle.state::<AppState>().engine.lock().unwrap().take() {
+                e.stop(); // only kills an engine we started; --parent-pid covers crashes
+            }
+        }
+    });
+}

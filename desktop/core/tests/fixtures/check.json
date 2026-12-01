@@ -1,0 +1,49 @@
+{
+ "device": {
+  "brand_id": "xiaomi",
+  "brand_raw": "Redmi",
+  "manufacturer": "Xiaomi",
+  "model": "21091116AI",
+  "android": "13",
+  "skin": "HyperOS",
+  "skin_version": "OS1.0.1.0.TGBINXM",
+  "users": [
+   0
+  ],
+  "brand_name": "Xiaomi / Redmi / POCO",
+  "brand_status": "tested"
+ },
+ "selection": {
+  "ticked": 1,
+  "unticked": 0
+ },
+ "quirks": [
+  "Turn on 'USB debugging (Security settings)' in Developer options."
+ ],
+ "storage_used_kb": null,
+ "storage_total_kb": null,
+ "storage_pct": null,
+ "ram_total_kb": null,
+ "ram_avail_kb": null,
+ "battery": {
+  "level": null,
+  "temp_c": null,
+  "health": "unknown"
+ },
+ "battery_capacity_pct": null,
+ "thermal_status": null,
+ "anim": {
+  "window_animation_scale": 1.0,
+  "transition_animation_scale": 1.0,
+  "animator_duration_scale": 1.0
+ },
+ "installed": [
+  "com.miui.msa.global",
+  "com.android.phone"
+ ],
+ "bloat_present": [
+  "com.miui.msa.global"
+ ],
+ "top_apps": [],
+ "score": 99
+}

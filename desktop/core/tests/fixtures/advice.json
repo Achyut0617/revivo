@@ -1,0 +1,64 @@
+{
+ "findings": [
+  {
+   "id": "slow_animations",
+   "severity": "low",
+   "title": "Animations are slower than needed",
+   "evidence": "animation scale 1.0x",
+   "fixable": true
+  },
+  {
+   "id": "bloat",
+   "severity": "low",
+   "title": "Removable bloat is installed",
+   "evidence": "1 apps can be removed safely",
+   "fixable": true
+  }
+ ],
+ "suggestions": [
+  {
+   "action": "anim_half",
+   "title": "Animations 0.5x",
+   "packages": [],
+   "findings": [
+    "slow_animations"
+   ],
+   "prior": 0.9,
+   "risk": "safe",
+   "reversible": true,
+   "timeout": 60,
+   "severity": "low",
+   "score": 0.2682,
+   "why": "Animations 0.5x: slow animations; usually helps (90%).",
+   "hints": []
+  },
+  {
+   "action": "remove",
+   "title": "Remove app for this user",
+   "packages": [
+    "com.miui.msa.global"
+   ],
+   "findings": [
+    "bloat"
+   ],
+   "prior": 0.8,
+   "risk": "caution",
+   "reversible": true,
+   "timeout": 60,
+   "severity": "low",
+   "score": 0.2026,
+   "why": "Remove app for this user (1 app): bloat; usually helps (80%).",
+   "hints": []
+  }
+ ],
+ "hints": [],
+ "plan": {
+  "remove": [
+   "com.miui.msa.global"
+  ],
+  "restrict": [],
+  "actions": [
+   "anim_half"
+  ]
+ }
+}

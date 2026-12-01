@@ -1,0 +1,144 @@
+// Pure helpers for the Revivo desktop UI. No DOM, no Tauri: tested with `node --test desktop/ui`.
+// Wording follows the Tkinter app and revivo/engine/report.py so both apps say the same things.
+
+export const U = "unavailable";
+
+const v = (x, suffix = "") => (x === null || x === undefined ? U : `${x}${suffix}`);
+export const gb = (kb) => (kb === null || kb === undefined ? U : (kb / 1024 / 1024).toFixed(1));
+
+/** Same as size_text() in the Tkinter app. */
+export function sizeText(kb) {
+  if (kb >= 1024 * 1024) return `${(kb / 1024 / 1024).toFixed(2)} GB`;
+  if (kb >= 1024) return `${(kb / 1024).toFixed(1)} MB`;
+  return `${kb} KB`;
+}
+
+function brandLabel(d) {
+  const m = (d.manufacturer || "").trim();
+  if (!m) return d.brand_name || "unknown";
+  return m !== m.toLowerCase() ? m : m.replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+/** "21091116AI · Xiaomi · HyperOS OS1.0 · Android 13" */
+export function phoneLine(device) {
+  if (!device) return "";
+  const parts = [device.model || "unknown model", brandLabel(device)];
+  if (device.skin && device.skin !== "unknown") parts.push(`${device.skin} ${device.skin_version || ""}`.trim());
+  if (device.android) parts.push(`Android ${device.android}`);
+  return parts.join(" · ");
+}
+
+/** "good" (≥ 80), "ok" (≥ 50) or "bad"; null score → "unknown". */
+export function scoreClass(score) {
+  if (typeof score !== "number") return "unknown";
+  return score >= 80 ? "good" : score >= 50 ? "ok" : "bad";
+}
+
+/** Rows for the CHECK card: [label, value, warn]. */
+export function reportRows(r) {
+  const rows = [];
+  const sp = r.storage_pct;
+  rows.push(["Storage", `${gb(r.storage_used_kb)} / ${gb(r.storage_total_kb)} GB (${v(sp, "%")})`, sp != null && sp >= 85]);
+  rows.push(["RAM free", `${gb(r.ram_avail_kb)} / ${gb(r.ram_total_kb)} GB`, false]);
+  const b = r.battery || {};
+  const cap = r.battery_capacity_pct;
+  rows.push(["Battery", `${v(b.level, "%")} · ${v(b.temp_c, "°C")} · ${b.health || "unknown"}`, false]);
+  rows.push(["Battery capacity", v(cap, "%"), cap != null && cap < 80]);
+  const heat = r.thermal_status;
+  rows.push(["Heat status", `${v(heat)} (0 = normal, 2+ = slowing down from heat)`, heat != null && heat >= 2]);
+  const anim = Object.values(r.anim || {});
+  rows.push(["Animations", anim.length ? anim.map((x) => `${x}x`).join(" / ") : U, anim.some((x) => x > 0.5)]);
+  const bloat = r.bloat_present;
+  rows.push(["Removable apps", bloat == null ? U : `${bloat.length}`, (bloat || []).length > 0]);
+  return rows;
+}
+
+/** Biggest apps as [package, "1234 MB"], largest first, at most `n`. */
+export function topApps(r, n = 8) {
+  return (r.top_apps || [])
+    .slice()
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, n)
+    .map(([pkg, bytes]) => [pkg, `${Math.floor(bytes / 1024 / 1024)} MB`]);
+}
+
+const SEVERITY = { high: 0, medium: 1, low: 2 };
+
+/** Findings sorted high → low, stable within a severity. */
+export function sortFindings(findings) {
+  return (findings || [])
+    .map((f, i) => [f, i])
+    .sort((a, b) => (SEVERITY[a[0].severity] ?? 3) - (SEVERITY[b[0].severity] ?? 3) || a[1] - b[1])
+    .map(([f]) => f);
+}
+
+/** Top suggestions as the advisor ranked them (engine order), at most `limit` — like format_advice. */
+export function topSuggestions(advice, limit = 6) {
+  return ((advice && advice.suggestions) || []).slice(0, limit);
+}
+
+// ---- FIX ----------------------------------------------------------------------------------------
+
+/** Same text as fix_summary() in the Tkinter app. */
+export function fixSummary(body) {
+  const n = (body.remove || []).length;
+  return `${n} app${n === 1 ? "" : "s"} will be removed, ${(body.restrict || []).length} restricted`;
+}
+
+export const verb = (action) => (action === "restrict" ? "Stop in background" : "Remove");
+
+/**
+ * The FIX body for what the user ticked. Only packages and actions the engine offered in `plan`
+ * can come out of here; each package keeps the action the engine chose for it.
+ */
+export function buildFixBody(plan, pickedPackages, pickedActions) {
+  const offered = [...(plan.ticked || []), ...(plan.unticked || [])];
+  const remove = [];
+  const restrict = [];
+  for (const c of offered) {
+    if (!pickedPackages.has(c.package)) continue;
+    if (c.action === "remove") remove.push(c.package);
+    else if (c.action === "restrict") restrict.push(c.package);
+  }
+  const actions = (plan.actions || []).map((a) => a.id).filter((id) => pickedActions.has(id));
+  return { remove: [...new Set(remove)].sort(), restrict: [...new Set(restrict)].sort(), actions };
+}
+
+/** Confirm text: summary, up to 25 app lines, the actions, and the undo promise. */
+export function fixConfirmText(body, plan) {
+  const lines = [...body.remove.map((p) => `Remove: ${p}`), ...body.restrict.map((p) => `Stop in background: ${p}`)];
+  const titles = Object.fromEntries((plan.actions || []).map((a) => [a.id, a.title]));
+  const acts = body.actions.map((a) => titles[a] || a);
+  return [
+    `${fixSummary(body)}.`,
+    "",
+    ...(lines.length ? lines.slice(0, 25) : ["(no apps)"]),
+    ...(lines.length > 25 ? [`… and ${lines.length - 25} more`] : []),
+    "",
+    acts.length ? `Also: ${acts.join(", ")}.` : "No other changes.",
+    "All app and setting changes can be undone with UNDO.",
+  ].join("\n");
+}
+
+// ---- jobs ---------------------------------------------------------------------------------------
+
+/** "4 ok, 1 failed" like format_steps(); "" for no results. */
+export function stepSummary(results) {
+  const counts = {};
+  for (const r of results || []) counts[r.status] = (counts[r.status] || 0) + 1;
+  return ["ok", "failed", "blocked", "skipped"].filter((s) => counts[s]).map((s) => `${counts[s]} ${s}`).join(", ");
+}
+
+// ---- DEEP CLEAN ---------------------------------------------------------------------------------
+
+export const KIND_LABEL = { cache: "App cache", thumbnails: "Thumbnails", leftover: "Leftover of a removed app", brand: "Brand junk" };
+
+/** Total KB of the picked scan items. */
+export function cleanTotal(items, picked) {
+  return (items || []).filter((i) => picked.has(i.path)).reduce((s, i) => s + i.kb, 0);
+}
+
+/** Paths to delete: only ones the scan returned, in scan order. */
+export function cleanPaths(items, picked) {
+  return (items || []).map((i) => i.path).filter((p) => picked.has(p));
+}
