@@ -60,3 +60,27 @@ ol.plain li::before { counter-increment: n; content: counter(n) "."; color: var(
 .busy::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%;
                 border: 2px solid var(--accent); border-right-color: transparent; animation: spin .8s linear infinite; vertical-align: -1px; }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* FIX / DEEP CLEAN lists */
+.pick { display: flex; gap: 10px; align-items: flex-start; padding: 7px 0; border-top: 1px solid var(--line); cursor: pointer; }
+.pick:first-of-type { border-top: 0; }
+.pick input { margin-top: 3px; accent-color: var(--accent); }
+.pick .pkg { font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+.pick .size { font-family: ui-monospace, Consolas, monospace; min-width: 84px; text-align: right; }
+.pick .w { color: var(--ok); font-size: 13px; }
+.bar { position: sticky; bottom: -28px; display: flex; gap: 10px; align-items: center; justify-content: flex-end;
+       background: var(--bg); padding: 12px 0; border-top: 1px solid var(--line); }
+.bar .sum { margin-right: auto; font-weight: 600; }
+pre.log { background: var(--chip); border-radius: 8px; padding: 10px 12px; max-height: 340px; overflow: auto; margin: 0;
+          font: 12px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; }
+.result li .st { font-size: 11px; font-weight: 700; text-transform: uppercase; min-width: 62px; }
+.st.ok { color: var(--good); } .st.failed { color: var(--bad); } .st.blocked, .st.skipped { color: var(--ok); }
+
+/* confirm dialog */
+dialog { border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); color: var(--ink);
+         padding: 18px 20px; width: min(560px, 90vw); box-shadow: 0 10px 40px rgba(0,0,0,.25); }
+dialog::backdrop { background: rgba(0,0,0,.35); }
+dialog h2 { margin: 0 0 10px; font-size: 16px; }
+dialog pre { white-space: pre-wrap; font: inherit; max-height: 50vh; overflow: auto; margin: 0 0 16px; }
+dialog .buttons { display: flex; justify-content: flex-end; gap: 10px; }
+dialog .primary.danger { background: var(--bad); border-color: var(--bad); color: #fff; }

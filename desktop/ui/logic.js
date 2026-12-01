@@ -76,3 +76,69 @@ export function sortFindings(findings) {
 export function topSuggestions(advice, limit = 6) {
   return ((advice && advice.suggestions) || []).slice(0, limit);
 }
+
+// ---- FIX ----------------------------------------------------------------------------------------
+
+/** Same text as fix_summary() in the Tkinter app. */
+export function fixSummary(body) {
+  const n = (body.remove || []).length;
+  return `${n} app${n === 1 ? "" : "s"} will be removed, ${(body.restrict || []).length} restricted`;
+}
+
+export const verb = (action) => (action === "restrict" ? "Stop in background" : "Remove");
+
+/**
+ * The FIX body for what the user ticked. Only packages and actions the engine offered in `plan`
+ * can come out of here; each package keeps the action the engine chose for it.
+ */
+export function buildFixBody(plan, pickedPackages, pickedActions) {
+  const offered = [...(plan.ticked || []), ...(plan.unticked || [])];
+  const remove = [];
+  const restrict = [];
+  for (const c of offered) {
+    if (!pickedPackages.has(c.package)) continue;
+    if (c.action === "remove") remove.push(c.package);
+    else if (c.action === "restrict") restrict.push(c.package);
+  }
+  const actions = (plan.actions || []).map((a) => a.id).filter((id) => pickedActions.has(id));
+  return { remove: [...new Set(remove)].sort(), restrict: [...new Set(restrict)].sort(), actions };
+}
+
+/** Confirm text: summary, up to 25 app lines, the actions, and the undo promise. */
+export function fixConfirmText(body, plan) {
+  const lines = [...body.remove.map((p) => `Remove: ${p}`), ...body.restrict.map((p) => `Stop in background: ${p}`)];
+  const titles = Object.fromEntries((plan.actions || []).map((a) => [a.id, a.title]));
+  const acts = body.actions.map((a) => titles[a] || a);
+  return [
+    `${fixSummary(body)}.`,
+    "",
+    ...(lines.length ? lines.slice(0, 25) : ["(no apps)"]),
+    ...(lines.length > 25 ? [`… and ${lines.length - 25} more`] : []),
+    "",
+    acts.length ? `Also: ${acts.join(", ")}.` : "No other changes.",
+    "All app and setting changes can be undone with UNDO.",
+  ].join("\n");
+}
+
+// ---- jobs ---------------------------------------------------------------------------------------
+
+/** "4 ok, 1 failed" like format_steps(); "" for no results. */
+export function stepSummary(results) {
+  const counts = {};
+  for (const r of results || []) counts[r.status] = (counts[r.status] || 0) + 1;
+  return ["ok", "failed", "blocked", "skipped"].filter((s) => counts[s]).map((s) => `${counts[s]} ${s}`).join(", ");
+}
+
+// ---- DEEP CLEAN ---------------------------------------------------------------------------------
+
+export const KIND_LABEL = { cache: "App cache", thumbnails: "Thumbnails", leftover: "Leftover of a removed app", brand: "Brand junk" };
+
+/** Total KB of the picked scan items. */
+export function cleanTotal(items, picked) {
+  return (items || []).filter((i) => picked.has(i.path)).reduce((s, i) => s + i.kb, 0);
+}
+
+/** Paths to delete: only ones the scan returned, in scan order. */
+export function cleanPaths(items, picked) {
+  return (items || []).map((i) => i.path).filter((p) => picked.has(p));
+}
