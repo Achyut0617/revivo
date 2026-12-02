@@ -17,6 +17,8 @@ body { margin: 0; background: var(--bg); color: var(--ink); display: grid; grid-
 .mark { color: var(--accent); }
 .phone { color: var(--muted); text-align: right; }
 .phone.connected { color: var(--ink); }
+.phone-wrap { display: flex; align-items: center; gap: 10px; }
+.saved { margin-top: 4px; word-break: break-all; }
 .actions { display: flex; gap: 10px; padding: 8px 20px 14px; border-bottom: 1px solid var(--line); }
 button { font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--ink);
          padding: 9px 18px; border-radius: 8px; cursor: pointer; font-weight: 600; letter-spacing: .4px; }

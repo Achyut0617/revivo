@@ -2,7 +2,7 @@
 // engine's port or token. All text from the engine is inserted with textContent (no innerHTML).
 
 import {
-  KIND_LABEL, buildFixBody, cleanPaths, cleanTotal, fixConfirmText, fixSummary, phoneLine, reportRows, scoreClass,
+  KIND_LABEL, buildFixBody, cleanPaths, cleanTotal, fixConfirmText, fixSummary, phoneLine, phoneState, reportRows, scoreClass,
   sizeText, sortFindings, stepSummary, topApps, topSuggestions, verb,
 } from "./logic.js";
 
@@ -68,9 +68,10 @@ function applyEngine(s) {
 async function refreshPhone() {
   if (!engineReady || busy) return;
   try {
-    const d = await invoke("devices");
-    $("phone").textContent = d.message;
-    $("phone").classList.toggle("connected", Boolean(d.serial));
+    const p = phoneState(await invoke("devices"));
+    $("phone").textContent = p.text;
+    $("phone").classList.toggle("connected", p.connected);
+    $("btn-adb").hidden = !p.needsAdb;
   } catch (err) {
     $("phone").textContent = String(err);
     $("phone").classList.remove("connected");
@@ -137,7 +138,7 @@ function adviceCard(advice, err) {
   return card;
 }
 
-export function renderCheck(r, advice, adviceErr) {
+export function renderCheck(r, advice, adviceErr, saved) {
   const cls = scoreClass(r.score);
   const head = el("section", { class: "card grid" },
     el("div", { class: "score" }, el("div", { class: `n ${cls}` }, r.score ?? "?"), el("div", { class: "muted" }, "score / 100")),
@@ -155,23 +156,21 @@ export function renderCheck(r, advice, adviceErr) {
     apps.length
       ? el("table", { class: "rows" }, apps.map(([p, s]) => el("tr", {}, el("td", {}, s), el("td", {}, p))))
       : el("p", { class: "muted" }, "unavailable"));
-  show(head, ...quirks, adviceCard(advice, adviceErr), big);
+  const note = saved ? el("p", { class: "muted saved", id: "saved-note" }, `Report saved: ${saved}`) : null;
+  show(head, ...quirks, adviceCard(advice, adviceErr), big, note);
 }
 
 async function doCheck() {
   setBusy("Checking the phone…");
   try {
-    const r = await invoke("check");
+    const res = await invoke("checkup"); // one read of the phone gives CHECK and Advice
+    const r = res.report;
     $("phone").textContent = phoneLine(r.device) || $("phone").textContent;
-    let advice = null;
-    let adviceErr = null;
-    setBusy("Working out advice…");
-    try {
-      advice = await invoke("advice");
-    } catch (err) {
-      adviceErr = err;
-    }
-    renderCheck(r, advice, adviceErr);
+    renderCheck(r, res.advice, res.advice ? null : "Advice unavailable for this check.", res.saved);
+    invoke("data_folder").then((dir) => {
+      const n = document.getElementById("saved-note");
+      if (dir && n) n.textContent = `Report saved: ${dir}/reports/${res.saved}`;
+    }).catch(() => {});
   } catch (err) {
     show(errorCard("CHECK failed", err));
   } finally {
@@ -227,7 +226,7 @@ async function runJob(title, label, cmd, args) {
             ),
           )
         : null,
-      el("p", { class: "muted" }, "Run CHECK again to see what changed; the advisor learns from it."),
+      cmd === "setup_adb" ? null : el("p", { class: "muted" }, "Run CHECK again to see what changed; the advisor learns from it."),
     );
   } catch (err) {
     card.append(el("p", { class: "warn" }, String(err)));
@@ -361,12 +360,24 @@ async function doClean() {
   }
 }
 
+// ---- ADB setup ----------------------------------------------------------------------------------
+
+async function doGetAdb() {
+  const msg = "Revivo talks to the phone through Google's ADB (Android platform-tools).\n\n" +
+    "Download it now from dl.google.com (~7 MB)? It is saved in Revivo's own folder.";
+  if (await ask("Get ADB?", msg, "Download")) {
+    await runJob("Get ADB", "Downloading ADB…", "setup_adb", {});
+    refreshPhone();
+  }
+}
+
 // ---- wiring -----------------------------------------------------------------------------------
 
 $("btn-check").addEventListener("click", doCheck);
 $("btn-fix").addEventListener("click", doFix);
 $("btn-undo").addEventListener("click", doUndo);
 $("btn-clean").addEventListener("click", doClean);
+$("btn-adb").addEventListener("click", doGetAdb);
 $("btn-restart").addEventListener("click", async () => {
   $("btn-restart").hidden = true;
   applyEngine({ ready: false, error: null });

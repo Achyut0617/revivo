@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-import { gb, phoneLine, reportRows, scoreClass, sizeText, sortFindings, topApps, topSuggestions } from "../ui/logic.js";
+import { gb, phoneLine, phoneState, reportRows, scoreClass, sizeText, sortFindings, topApps, topSuggestions } from "../ui/logic.js";
 
 const fixture = (n) => JSON.parse(readFileSync(new URL(`../core/tests/fixtures/${n}`, import.meta.url)));
 
@@ -58,4 +58,12 @@ test("findings high first, suggestions keep engine ranking", () => {
   assert.deepEqual(topSuggestions(a).map((s) => s.action), ["anim_half", "remove"]);
   assert.deepEqual(topSuggestions(a, 1).length, 1);
   assert.deepEqual(topSuggestions(null), []);
+});
+
+test("phone state asks for ADB only when the engine says it is missing", () => {
+  assert.deepEqual(phoneState({ serial: null, message: "ADB is not installed yet.", adb: false }),
+    { text: "ADB is not installed yet.", connected: false, needsAdb: true });
+  assert.deepEqual(phoneState({ serial: "abc", message: "Connected (abc)", adb: true }),
+    { text: "Connected (abc)", connected: true, needsAdb: false });
+  assert.equal(phoneState({ serial: null, message: "No phone" }).needsAdb, false); // older engine
 });

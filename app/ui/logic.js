@@ -142,3 +142,9 @@ export function cleanTotal(items, picked) {
 export function cleanPaths(items, picked) {
   return (items || []).map((i) => i.path).filter((p) => picked.has(p));
 }
+
+/** What the header shows for `GET /devices`: text, whether a phone is connected, and whether
+ *  ADB still has to be downloaded (older engines send no `adb` field: assume it is there). */
+export function phoneState(d) {
+  return { text: d.message, connected: Boolean(d.serial), needsAdb: d.adb === false };
+}

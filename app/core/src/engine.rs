@@ -68,6 +68,8 @@ impl Engine {
     /// Start a new engine on a free port and wait until it answers.
     pub fn spawn(spec: &EngineSpec, wait: Duration) -> Result<Engine, String> {
         let port = free_port().map_err(|e| format!("No free local port: {e}"))?;
+        std::fs::create_dir_all(&spec.base)
+            .map_err(|e| format!("Could not create Revivo's data folder {}: {e}", spec.base.display()))?;
         let mut cmd = Command::new(&spec.program);
         cmd.args(spec.args(port, std::process::id()))
             .current_dir(&spec.base)
@@ -260,6 +262,15 @@ srv.serve_forever()
         assert_eq!(second.client().port(), first.client().port());
         drop(second); // attaching must not kill the other engine
         assert!(first.client().devices().is_ok());
+    }
+
+    #[test]
+    fn creates_a_missing_data_folder() {
+        let t = tempfile::tempdir().unwrap();
+        let Some(mut spec) = fake_spec(t.path(), "ok") else { return };
+        spec.base = t.path().join("fresh/data");
+        let e = Engine::spawn(&spec, START_TIMEOUT).unwrap();
+        assert!(e.base().join(".revivo/token").is_file());
     }
 
     #[test]

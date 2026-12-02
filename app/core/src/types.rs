@@ -7,11 +7,13 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-/// `GET /devices`
+/// `GET /devices`. `adb` is false when ADB isn't installed yet (absent on older engines).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Devices {
     pub serial: Option<String>,
     pub message: String,
+    #[serde(default = "yes")]
+    pub adb: bool,
 }
 
 /// One app FIX can remove or restrict (`selection.Candidate`).
@@ -108,6 +110,16 @@ pub struct Advice {
     pub plan: FixBody,
 }
 
+/// `POST /checkup`: CHECK and Advice from one read of the phone; `saved` is the report file name.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Checkup {
+    pub report: Value,
+    /// `None` if the advisor failed; the CHECK itself still worked.
+    #[serde(default)]
+    pub advice: Option<Advice>,
+    pub saved: String,
+}
+
 /// Body of `POST /advice/feedback`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Feedback {
@@ -187,6 +199,25 @@ mod tests {
         assert_eq!(d.serial.as_deref(), Some("abc"));
         let none: Devices = serde_json::from_str(r#"{"serial": null, "message": "No phone found."}"#).unwrap();
         assert!(none.serial.is_none());
+        assert!(none.adb, "older engines don't send adb; assume it is there");
+        let no_adb: Devices = serde_json::from_str(r#"{"serial": null, "message": "ADB is not installed", "adb": false}"#).unwrap();
+        assert!(!no_adb.adb);
+    }
+
+    #[test]
+    fn checkup_with_and_without_advice() {
+        let c: Checkup = serde_json::from_value(serde_json::json!({
+            "report": serde_json::from_str::<Value>(&fixture("check.json")).unwrap(),
+            "advice": serde_json::from_str::<Value>(&fixture("advice.json")).unwrap(),
+            "saved": "20261202-101500-check.txt",
+            "text": "Score: 99/100"
+        }))
+        .unwrap();
+        assert_eq!(c.report["score"], 99);
+        assert_eq!(c.advice.unwrap().suggestions[0].action, "anim_half");
+        assert!(c.saved.ends_with("-check.txt"));
+        let bare: Checkup = serde_json::from_str(r#"{"report": {}, "advice": null, "saved": "x.txt"}"#).unwrap();
+        assert!(bare.advice.is_none());
     }
 
     #[test]

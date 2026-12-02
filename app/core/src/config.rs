@@ -1,10 +1,13 @@
 //! Where the engine lives, which folder it uses, its token file, and a free port.
 //!
 //! Two ways to run:
-//! * **Packaged:** `Revivo(.exe)` (the PyInstaller build of `run.py`) sits next to the desktop app.
-//!   Its base folder (reports, backups, `.revivo/`) is that same folder.
-//! * **Source checkout:** `python run.py` from the repo root, found through `$REVIVO_HOME` or by
-//!   walking up from the working directory / the desktop executable. Base folder = repo root.
+//! * **Packaged:** `revivo-engine(.exe)` (the PyInstaller build of `engine/run.py`, shipped inside
+//!   the installer) or the older `Revivo(.exe)` sits next to the desktop app. Its data folder
+//!   (reports, backups, ADB, `.revivo/`) is the per-user app-data folder, because an installed
+//!   app's own folder is read-only. A portable copy that already has `backups/` next to it keeps
+//!   using that folder, so UNDO still finds earlier backups.
+//! * **Source checkout:** `python run.py` in `engine/`, found through `$REVIVO_HOME` or by
+//!   walking up from the working directory / the desktop executable. Data folder = `engine/`.
 
 use std::ffi::OsString;
 use std::net::TcpListener;
@@ -13,12 +16,34 @@ use std::path::{Path, PathBuf};
 /// Port used by `python run.py --api` when started by hand; tried first for attaching.
 pub const DEFAULT_PORT: u16 = 8765;
 
-/// File name of the packaged engine next to the desktop app.
-pub fn engine_exe_name() -> &'static str {
+/// File names of a packaged engine next to the desktop app, preferred first: the installer's
+/// sidecar, then the classic `Revivo` build.
+pub fn engine_exe_names() -> [&'static str; 2] {
     if cfg!(windows) {
-        "Revivo.exe"
+        ["revivo-engine.exe", "Revivo.exe"]
     } else {
-        "Revivo"
+        ["revivo-engine", "Revivo"]
+    }
+}
+
+/// The classic engine build's file name (kept for callers and tests).
+pub fn engine_exe_name() -> &'static str {
+    engine_exe_names()[1]
+}
+
+/// Per-user folder for Revivo's data: `%LOCALAPPDATA%\Revivo` (Windows),
+/// `~/Library/Application Support/Revivo` (macOS), `$XDG_DATA_HOME/revivo` or
+/// `~/.local/share/revivo` (Linux and others). `None` if the environment names no home.
+pub fn user_data_dir(env: &dyn Fn(&str) -> Option<String>) -> Option<PathBuf> {
+    let var = |k: &str| env(k).filter(|v| !v.trim().is_empty()).map(PathBuf::from);
+    if cfg!(windows) {
+        var("LOCALAPPDATA").or_else(|| var("APPDATA")).map(|d| d.join("Revivo"))
+    } else if cfg!(target_os = "macos") {
+        var("HOME").map(|h| h.join("Library").join("Application Support").join("Revivo"))
+    } else {
+        var("XDG_DATA_HOME")
+            .map(|d| d.join("revivo"))
+            .or_else(|| var("HOME").map(|h| h.join(".local").join("share").join("revivo")))
     }
 }
 
@@ -36,6 +61,7 @@ pub struct EngineSpec {
     pub program: OsString,
     /// Arguments before `--api` (the script path in source mode, nothing when packaged).
     pub prefix: Vec<OsString>,
+    /// Data folder: reports, backups, ADB and `.revivo/` (passed to the engine as `--data`).
     pub base: PathBuf,
 }
 
@@ -46,6 +72,8 @@ impl EngineSpec {
         for s in ["--api".to_string(), "--port".into(), port.to_string(), "--parent-pid".into(), parent_pid.to_string()] {
             a.push(s.into());
         }
+        a.push("--data".into());
+        a.push(self.base.clone().into_os_string());
         a
     }
 
@@ -83,8 +111,17 @@ pub fn find_source_root(starts: &[&Path]) -> Option<PathBuf> {
     })
 }
 
-pub const NOT_FOUND: &str = "Revivo engine not found. Put Revivo.exe next to this app, \
-or set REVIVO_HOME to the folder that has run.py.";
+pub const NOT_FOUND: &str = "Revivo engine not found. Reinstall Revivo, or set REVIVO_HOME \
+to the folder that has run.py.";
+
+/// Where a packaged engine in `dir` keeps its data: `dir` itself for a portable copy that already
+/// has backups there, else the per-user data folder (falling back to `dir`).
+fn packaged_base(dir: &Path, env: &dyn Fn(&str) -> Option<String>) -> PathBuf {
+    if dir.join("backups").is_dir() {
+        return dir.to_path_buf();
+    }
+    user_data_dir(env).unwrap_or_else(|| dir.to_path_buf())
+}
 
 /// Find the engine. `env` looks up environment variables (injected for tests).
 pub fn locate_engine(
@@ -93,9 +130,8 @@ pub fn locate_engine(
     env: &dyn Fn(&str) -> Option<String>,
 ) -> Result<EngineSpec, String> {
     if let Some(dir) = exe_dir {
-        let exe = dir.join(engine_exe_name());
-        if exe.is_file() {
-            return Ok(EngineSpec { program: exe.into_os_string(), prefix: vec![], base: dir.to_path_buf() });
+        if let Some(exe) = engine_exe_names().iter().map(|n| dir.join(n)).find(|p| p.is_file()) {
+            return Ok(EngineSpec { program: exe.into_os_string(), prefix: vec![], base: packaged_base(dir, env) });
         }
     }
     let root = match env("REVIVO_HOME").filter(|s| !s.trim().is_empty()) {
@@ -151,7 +187,46 @@ mod tests {
         let s = locate_engine(Some(t.path()), Some(&t.path().join("src")), &env_of(&[])).unwrap();
         assert_eq!(PathBuf::from(&s.program), t.path().join(engine_exe_name()));
         assert!(s.prefix.is_empty());
-        assert_eq!(s.base, t.path());
+        assert_eq!(s.base, t.path()); // no home in the environment: falls back to the app folder
+    }
+
+    #[test]
+    fn installed_engine_uses_the_user_data_folder() {
+        let t = tempfile::tempdir().unwrap();
+        let app = t.path().join("app");
+        fs::create_dir_all(&app).unwrap();
+        fs::write(app.join(engine_exe_names()[0]), "").unwrap();
+        fs::write(app.join(engine_exe_names()[1]), "").unwrap();
+        let home = t.path().join("home");
+        let h = home.to_str().unwrap();
+        let env = env_of(&[("HOME", h), ("LOCALAPPDATA", h), ("XDG_DATA_HOME", h)]);
+        let s = locate_engine(Some(&app), None, &env).unwrap();
+        assert_eq!(PathBuf::from(&s.program), app.join(engine_exe_names()[0])); // sidecar first
+        assert_eq!(Some(s.base.clone()), user_data_dir(&env));
+        assert!(s.base.starts_with(&home));
+    }
+
+    #[test]
+    fn portable_copy_with_backups_keeps_its_folder() {
+        let t = tempfile::tempdir().unwrap();
+        fs::write(t.path().join(engine_exe_name()), "").unwrap();
+        fs::create_dir_all(t.path().join("backups")).unwrap();
+        let h = t.path().join("home");
+        let env = env_of(&[("HOME", h.to_str().unwrap()), ("LOCALAPPDATA", h.to_str().unwrap())]);
+        assert_eq!(locate_engine(Some(t.path()), None, &env).unwrap().base, t.path());
+    }
+
+    #[test]
+    fn user_data_dir_per_os() {
+        let d = user_data_dir(&env_of(&[("HOME", "/h"), ("LOCALAPPDATA", "C:/L"), ("XDG_DATA_HOME", "")])).unwrap();
+        if cfg!(windows) {
+            assert_eq!(d, PathBuf::from("C:/L").join("Revivo"));
+        } else if cfg!(target_os = "macos") {
+            assert_eq!(d, PathBuf::from("/h/Library/Application Support/Revivo"));
+        } else {
+            assert_eq!(d, PathBuf::from("/h/.local/share/revivo")); // empty XDG_DATA_HOME is ignored
+        }
+        assert!(user_data_dir(&env_of(&[])).is_none());
     }
 
     #[test]
@@ -205,7 +280,8 @@ mod tests {
         let t = tempfile::tempdir().unwrap();
         let s = EngineSpec { program: "py".into(), prefix: vec!["run.py".into()], base: t.path().into() };
         let a: Vec<String> = s.args(9000, 42).into_iter().map(|x| x.into_string().unwrap()).collect();
-        assert_eq!(a, ["run.py", "--api", "--port", "9000", "--parent-pid", "42"]);
+        let base = t.path().to_str().unwrap();
+        assert_eq!(a, ["run.py", "--api", "--port", "9000", "--parent-pid", "42", "--data", base]);
         assert_eq!(read_token(t.path()), None);
         fs::create_dir_all(t.path().join(".revivo")).unwrap();
         fs::write(s.token_path(), "  \n").unwrap();

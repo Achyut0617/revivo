@@ -86,7 +86,7 @@ where
     {
         let mut busy = state.busy.lock().unwrap();
         if *busy {
-            return Err("Another FIX, UNDO or DEEP CLEAN is still running.".into());
+            return Err("Another job (FIX, UNDO, DEEP CLEAN or Get ADB) is still running.".into());
         }
         *busy = true;
     }
@@ -135,6 +135,22 @@ async fn devices(state: State<'_, AppState>) -> Result<Devices, String> {
 #[tauri::command]
 async fn check(state: State<'_, AppState>) -> Result<Report, String> {
     blocking(&state, |c| c.check().map_err(|e| e.to_string())).await
+}
+
+#[tauri::command]
+async fn checkup(state: State<'_, AppState>) -> Result<Checkup, String> {
+    blocking(&state, |c| c.checkup().map_err(|e| e.to_string())).await
+}
+
+#[tauri::command]
+async fn setup_adb(app: AppHandle, state: State<'_, AppState>) -> Result<Job, String> {
+    run_job(app, &state, |c| c.setup_adb()).await
+}
+
+/// Where reports, backups and ADB live (shown so the user can find saved reports).
+#[tauri::command]
+fn data_folder(state: State<'_, AppState>) -> Option<String> {
+    state.engine.lock().unwrap().as_ref().map(|e| e.base().display().to_string())
 }
 
 #[tauri::command]
@@ -198,6 +214,9 @@ pub fn run() {
             restart_engine,
             devices,
             check,
+            checkup,
+            setup_adb,
+            data_folder,
             advice,
             feedback,
             plan,

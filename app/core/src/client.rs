@@ -121,6 +121,16 @@ impl Client {
         self.post::<_, ()>("/check", None)
     }
 
+    /// CHECK + Advice from one read of the phone; the engine saves the text report.
+    pub fn checkup(&self) -> Result<Checkup> {
+        self.post::<_, ()>("/checkup", None)
+    }
+
+    /// Start downloading Google's platform-tools (ADB) into the data folder.
+    pub fn setup_adb(&self) -> Result<JobRef> {
+        self.post::<_, ()>("/setup/adb", None)
+    }
+
     pub fn advice(&self) -> Result<Advice> {
         self.get("/advice")
     }
@@ -236,6 +246,18 @@ mod tests {
         let json: Value = serde_json::from_str(req.split("\r\n\r\n").nth(1).unwrap()).unwrap();
         assert_eq!(json["remove"][0], "com.x.y");
         assert_eq!(json["actions"][0], "anim_half");
+    }
+
+    #[test]
+    fn checkup_and_setup_adb_hit_their_endpoints() {
+        let (c, rx) = one(200, r#"{"report":{"score":80},"advice":null,"saved":"a-check.txt","text":"t"}"#);
+        let r = c.checkup().unwrap();
+        assert_eq!(r.report["score"], 80);
+        assert!(r.advice.is_none());
+        assert!(rx.recv().unwrap().to_ascii_lowercase().starts_with("post /checkup http/1.1"));
+        let (c, rx) = one(200, r#"{"job":"dl1"}"#);
+        assert_eq!(c.setup_adb().unwrap().job, "dl1");
+        assert!(rx.recv().unwrap().to_ascii_lowercase().starts_with("post /setup/adb http/1.1"));
     }
 
     #[test]
