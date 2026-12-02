@@ -283,6 +283,22 @@ function pickRow(checked, onchange, ...kids) {
   return el("label", { class: "pick" }, box, el("span", { class: "grow" }, ...kids));
 }
 
+/** "All" and "None" buttons that tick or untick every row in `rows` (labels made by pickRow). */
+function allNone(rows) {
+  const set = (on) => () => {
+    for (const r of rows) {
+      const box = r.querySelector("input");
+      if (box.checked !== on) {
+        box.checked = on;
+        box.dispatchEvent(new Event("change"));
+      }
+    }
+  };
+  return el("span", { class: "all-none" },
+    el("button", { class: "small", onclick: set(true) }, "All"),
+    el("button", { class: "small", onclick: set(false) }, "None"));
+}
+
 export function renderFix(plan) {
   const pkgs = new Set(plan.ticked.map((c) => c.package));
   const acts = new Set((plan.actions || []).map((a) => a.id));
@@ -301,9 +317,12 @@ export function renderFix(plan) {
     el("b", {}, `${verb(c.action)}: `), el("span", { class: "pkg" }, c.package),
     c.description ? el("span", { class: "why" }, ` — ${c.description.slice(0, 110)}`) : null,
     c.warning ? el("div", { class: "w" }, `⚠ ${c.warning}`) : null);
-  const section = (title, list) =>
-    el("section", { class: "card" }, el("h2", {}, `${title} (${list.length})`),
-      list.length ? list.map(appRow) : el("p", { class: "muted" }, "(none)"));
+  const section = (title, list) => {
+    const rows = list.map(appRow);
+    return el("section", { class: "card" },
+      el("div", { class: "card-head" }, el("h2", {}, `${title} (${list.length})`), rows.length > 1 ? allNone(rows) : null),
+      rows.length ? rows : el("p", { class: "muted" }, "(none)"));
+  };
 
   apply.addEventListener("click", async () => {
     const body = buildFixBody(plan, pkgs, acts);
@@ -374,13 +393,16 @@ export function renderClean(items) {
     el("p", { class: "muted" },
       "These are caches, thumbnails, logs and leftovers of removed apps. Your photos, videos, WhatsApp media, " +
       "downloads, documents and music are never included."),
-    el("section", { class: "card" }, el("h2", {}, "Found"),
-      items.map((i) =>
+    (() => {
+      const rows = items.map((i) =>
         pickRow(true, (box) => {
           box.checked ? picked.add(i.path) : picked.delete(i.path);
           refresh();
         }, el("span", { class: "size" }, sizeText(i.kb)), "  ", el("span", { class: "tag" }, KIND_LABEL[i.kind] || i.kind), " ",
-        el("span", { class: "pkg" }, i.path)))),
+        el("span", { class: "pkg" }, i.path)));
+      return el("section", { class: "card" },
+        el("div", { class: "card-head" }, el("h2", {}, "Found"), rows.length > 1 ? allNone(rows) : null), rows);
+    })(),
     el("div", { class: "bar" }, sum, del),
   );
   refresh();
