@@ -9,7 +9,8 @@ import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 
-PLATFORM_TOOLS_URL = "https://dl.google.com/android/repository/platform-tools-latest-windows.zip"
+_PT_BASE = "https://dl.google.com/android/repository/platform-tools-latest-{}.zip"
+PLATFORM_TOOLS_URL = _PT_BASE.format("windows")  # kept for older callers
 _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform == "win32" else 0
 
 
@@ -69,20 +70,50 @@ def device_status(devices: list[tuple[str, str]]) -> tuple[str | None, str]:
     return None, f"Phone state '{state}'. Reconnect the USB cable."
 
 
+def platform_tools_url(platform: str = sys.platform) -> str:
+    """Google's official platform-tools zip for this OS (windows, darwin or linux)."""
+    if platform == "win32":
+        return _PT_BASE.format("windows")
+    return _PT_BASE.format("darwin" if platform == "darwin" else "linux")
+
+
+def adb_name(platform: str = sys.platform) -> str:
+    return "adb.exe" if platform == "win32" else "adb"
+
+
+def local_adb(base: Path, platform: str = sys.platform) -> Path:
+    """Where Revivo keeps its own copy of ADB: <base>/tools/platform-tools/adb(.exe)."""
+    return Path(base) / "tools" / "platform-tools" / adb_name(platform)
+
+
 def find_adb(base: Path) -> str | None:
     on_path = shutil.which("adb")
     if on_path:
         return on_path
-    local = Path(base) / "tools" / "platform-tools" / "adb.exe"
+    local = local_adb(base)
     return str(local) if local.exists() else None
 
 
-def download_platform_tools(base: Path) -> str:
+def download_platform_tools(base: Path, url: str | None = None, fetch=urllib.request.urlretrieve) -> str:
+    """Download and unzip Google's platform-tools into <base>/tools; returns the adb path."""
     tools = Path(base) / "tools"
     tools.mkdir(parents=True, exist_ok=True)
     zpath = tools / "platform-tools.zip"
-    urllib.request.urlretrieve(PLATFORM_TOOLS_URL, zpath)
-    with zipfile.ZipFile(zpath) as z:
-        z.extractall(tools)
-    zpath.unlink()
-    return str(tools / "platform-tools" / "adb.exe")
+    fetch(url or platform_tools_url(), zpath)
+    try:
+        with zipfile.ZipFile(zpath) as z:
+            root = tools.resolve()
+            for name in z.namelist():  # refuse entries that would land outside tools/
+                if not (tools / name).resolve().is_relative_to(root):
+                    raise RuntimeError(f"Unsafe path in platform-tools zip: {name}")
+            z.extractall(tools)
+    finally:
+        zpath.unlink(missing_ok=True)
+    adb = local_adb(base)
+    if not adb.exists():
+        raise RuntimeError("platform-tools downloaded, but adb was not inside it")
+    if sys.platform != "win32":  # zipfile drops the executable bit
+        for f in adb.parent.iterdir():
+            if f.is_file():
+                f.chmod(f.stat().st_mode | 0o111)
+    return str(adb)

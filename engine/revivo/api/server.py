@@ -25,12 +25,14 @@ from revivo.engine.ai.store import ProfileStore, device_key
 from revivo.engine.checks import run_checks
 from revivo.engine.deepclean import CleanItem, clean, is_allowed_path, removed_packages, scan
 from revivo.engine.detect import DeviceInfo, detect
-from revivo.engine.fixes import BLOCKED_HINT, DEFAULT_ACTIONS, FixPlan, run_fixes, undo_all
+from revivo.engine.fixes import BLOCKED_HINT, DEFAULT_ACTIONS, FixPlan, StepResult, run_fixes, undo_all
+from revivo.engine.report import format_advice, format_report, save_report
 from revivo.engine.rulebook import Rulebook
 from revivo.engine.selection import select_packages
 
 ALLOWED_HOSTS = {"127.0.0.1", "localhost"}
 NO_PHONE = "No phone found. Connect USB and turn on USB debugging."
+NO_ADB = "ADB is not installed yet. Click Get ADB to download Google's platform-tools (~7 MB)."
 
 
 class FixBody(BaseModel):
@@ -58,8 +60,13 @@ def _err(code: int, msg: str) -> JSONResponse:
     return JSONResponse({"error": msg}, status_code=code)
 
 
-def create_app(adb_provider: Callable[[], object | None], rb: Rulebook, base_dir: Path, token: str) -> FastAPI:
+def create_app(adb_provider: Callable[[], object | None], rb: Rulebook, base_dir: Path, token: str,
+               adb_finder: Callable[[], str | None] | None = None,
+               adb_downloader: Callable[[], str] | None = None) -> FastAPI:
+    """`adb_finder` says where ADB is (None = not installed); `adb_downloader` fetches it.
+    Both default to "ADB is there" / "can't download" so tests and old callers keep working."""
     base_dir = Path(base_dir)
+    find = adb_finder or (lambda: "adb")
     backups = base_dir / "backups"
     app = FastAPI(title="Revivo engine", docs_url=None, redoc_url=None, openapi_url=None)
     pool = ThreadPoolExecutor(max_workers=1)
@@ -127,11 +134,58 @@ def create_app(adb_provider: Callable[[], object | None], rb: Rulebook, base_dir
 
     @app.get("/devices")
     def devices():
+        if not find():
+            return {"serial": None, "message": NO_ADB, "adb": False}
         adb = adb_provider()
         if adb is None:
-            return {"serial": None, "message": NO_PHONE}
+            return {"serial": None, "message": NO_PHONE, "adb": True}
         serial = getattr(adb, "serial", None)
-        return {"serial": serial, "message": f"Connected ({serial})"}
+        return {"serial": serial, "message": f"Connected ({serial})", "adb": True}
+
+    @app.post("/setup/adb")
+    def setup_adb():
+        """Download Google's platform-tools into the data folder (a job, like FIX)."""
+        if adb_downloader is None:
+            return _err(501, "This engine can't download ADB. Install Android platform-tools yourself.")
+        where = find()
+        if where:
+            return _err(409, f"ADB is already installed ({where}).")
+
+        def go(log):
+            log("Downloading Android platform-tools from Google...")
+            path = adb_downloader()
+            log(f"ADB ready: {path}")
+            return [StepResult("Download platform-tools", "ok", path)]
+
+        return submit(go)
+
+    def full_advice(r: dict, k: str) -> dict:
+        names = DeviceInfo.__dataclass_fields__
+        dev = DeviceInfo(**{n: v for n, v in r["device"].items() if n in names})
+        sel = select_packages(rb, dev, r.get("installed") or [])
+        with ai_lock:
+            prof = store.load(k)
+        return advise(r, rb, sel, prof).to_dict()
+
+    @app.post("/checkup")
+    def checkup():
+        """CHECK + Advice from one read of the phone; the text report is saved to reports/."""
+        adb = adb_provider()
+        if adb is None:
+            return _err(409, NO_PHONE)
+        try:
+            r, k = checked(adb)
+        except RuntimeError as e:
+            return _err(409, str(e))
+        text = format_report(r)
+        try:  # advice is extra; it must never break CHECK
+            adv = full_advice(r, k)
+            text += "\n\n" + format_advice(adv)
+        except Exception as e:
+            adv = None
+            text += f"\n\nAdvice unavailable: {e}"
+        saved = save_report(text, base_dir / "reports", "check")
+        return {"report": r, "advice": adv, "saved": saved.name, "text": text}
 
     @app.post("/check")
     def check():
@@ -152,12 +206,7 @@ def create_app(adb_provider: Callable[[], object | None], rb: Rulebook, base_dir
             r, k = checked(adb)
         except RuntimeError as e:
             return _err(409, str(e))
-        names = DeviceInfo.__dataclass_fields__
-        dev = DeviceInfo(**{n: v for n, v in r["device"].items() if n in names})
-        sel = select_packages(rb, dev, r.get("installed") or [])
-        with ai_lock:
-            prof = store.load(k)
-        return advise(r, rb, sel, prof).to_dict()
+        return full_advice(r, k)
 
     @app.post("/advice/feedback")
     def advice_feedback(body: FeedbackBody):
@@ -277,10 +326,16 @@ def write_token(base_dir: Path) -> tuple[str, Path]:
 def serve(base_dir: Path, port: int = 8765, parent_pid: int | None = None) -> None:
     import uvicorn
 
-    from revivo.engine.adb import Adb, device_status, find_adb
+    from revivo.engine.adb import Adb, device_status, download_platform_tools, find_adb
     from revivo.engine.rulebook import load_rulebook
 
+    import sys
+
+    for name in ("stdout", "stderr"):  # windowless builds have no console; uvicorn needs a stream
+        if getattr(sys, name) is None:
+            setattr(sys, name, open(os.devnull, "w", encoding="utf-8"))
     base_dir = Path(base_dir)
+    base_dir.mkdir(parents=True, exist_ok=True)
     rb = load_rulebook()
 
     def provider():
@@ -296,4 +351,7 @@ def serve(base_dir: Path, port: int = 8765, parent_pid: int | None = None) -> No
 
     token, f = write_token(base_dir)
     print(f"Revivo API on http://127.0.0.1:{port}  (token in {f})")
-    uvicorn.run(create_app(provider, rb, base_dir, token), host="127.0.0.1", port=port, log_level="warning")
+    app = create_app(provider, rb, base_dir, token,
+                     adb_finder=lambda: find_adb(base_dir),
+                     adb_downloader=lambda: download_platform_tools(base_dir))
+    uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")

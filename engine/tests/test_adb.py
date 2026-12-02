@@ -1,4 +1,4 @@
-from revivo.engine.adb import parse_devices, device_status, find_adb
+from revivo.engine.adb import parse_devices, device_status, find_adb, local_adb
 
 
 def test_parse_devices():
@@ -31,7 +31,7 @@ def test_status_ok():
 
 def test_find_adb_local(tmp_path, monkeypatch):
     monkeypatch.setattr("shutil.which", lambda _: None)
-    exe = tmp_path / "tools" / "platform-tools" / "adb.exe"
+    exe = local_adb(tmp_path)
     exe.parent.mkdir(parents=True)
     exe.write_text("")
     assert find_adb(tmp_path) == str(exe)
