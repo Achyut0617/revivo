@@ -15,6 +15,17 @@ Other ways to run the engine:
 - `cd engine && python run.py`: the classic Tkinter window (Windows-first, same four buttons)
 - `cd engine && python run.py --api [--port 8765] [--data DIR]`: the local API only (see [API.md](API.md))
 
+## Try it without a phone
+
+`engine/tools/fake_phone/adb` pretends to be the Redmi Note 11T the project was tested on (Linux, macOS):
+
+```bash
+cd app && PATH="$PWD/../engine/tools/fake_phone:$PATH" cargo run -p revivo-desktop
+```
+
+CHECK, FIX, UNDO and DEEP CLEAN all work against it, and it remembers what FIX changed, so the
+next CHECK scores higher. Delete `/tmp/revivo-fake-phone.json` to reset it.
+
 ## Tests
 
 | What | Command |

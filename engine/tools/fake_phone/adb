@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""A pretend `adb` with a pretend Redmi Note 11T behind it, for trying Revivo without a phone.
+
+    PATH="$PWD/engine/tools/fake_phone:$PATH" cargo run -p revivo-desktop     (from app/)
+
+It answers the commands Revivo sends with data recorded from the real test phone. It remembers
+changes in a small JSON file (FAKE_PHONE_STATE, default <tmp>/revivo-fake-phone.json), so FIX
+really removes apps and slows nothing, UNDO brings them back, and the next CHECK scores higher.
+Delete that file to start over. Linux and macOS only (it is a Python script named `adb`).
+"""
+import json
+import os
+import re
+import sys
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+GETPROP = HERE.parent.parent / "tests" / "fixtures" / "getprop_redmi.txt"
+STATE = Path(os.environ.get("FAKE_PHONE_STATE", Path(tempfile.gettempdir()) / "revivo-fake-phone.json"))
+SERIAL = "FAKE11T5G"
+
+BASE_APPS = ["com.android.phone", "com.android.settings", "com.android.vending", "com.whatsapp",
+             "com.google.android.gm", "com.instagram.android"]
+BLOAT = ["com.miui.msa.global", "com.miui.analytics", "com.miui.daemon", "com.xiaomi.mipicks",
+         "com.mi.globalbrowser", "com.miui.videoplayer", "com.miui.player", "com.miui.yellowpage",
+         "com.facebook.appmanager", "com.facebook.services", "com.facebook.system",
+         "com.netflix.partner.activation", "com.amazon.appmanager", "com.miui.cleaner"]
+
+
+def load() -> dict:
+    try:
+        return json.loads(STATE.read_text())
+    except (OSError, ValueError):
+        return {"installed": BASE_APPS + BLOAT, "removed": [], "settings": {}, "used_kb": 58_200_000}
+
+
+def save(s: dict) -> None:
+    STATE.write_text(json.dumps(s, indent=1))
+
+
+def shell(cmd: str, s: dict) -> tuple[str, int]:
+    if cmd == "echo ok":
+        return "ok", 0
+    if cmd.startswith("getprop"):
+        return GETPROP.read_text(encoding="utf-8"), 0
+    if cmd == "df -k /data":
+        return ("Filesystem 1K-blocks Used Available Use% Mounted on\n"
+                f"/dev/block/dm-50 64000000 {s['used_kb']} {64000000 - s['used_kb']} 91% /data"), 0
+    if cmd == "cat /proc/meminfo":
+        return "MemTotal:        5800000 kB\nMemFree:          300000 kB\nMemAvailable:     780000 kB", 0
+    if cmd.endswith("charge_full"):
+        return "2300000", 0
+    if cmd.endswith("charge_full_design"):
+        return "5000000", 0
+    if cmd == "pm list users":
+        return "Users:\n\tUserInfo{0:Owner:c13} running", 0
+    if cmd.startswith("pm list packages"):
+        return "\n".join(f"package:{p}" for p in s["installed"]), 0
+    if cmd == "dumpsys battery":
+        return "Current Battery Service state:\n  level: 80\n  health: 2\n  temperature: 310", 0
+    if cmd == "dumpsys thermalservice":
+        return "IsStatusOverride: false\nThermal Status: 0", 0
+    if cmd == "dumpsys diskstats":
+        apps = [p for p in ("com.whatsapp", "com.instagram.android", "com.google.android.gm") if p in s["installed"]]
+        sizes = [3_900_000_000, 1_200_000_000, 420_000_000][:len(apps)]
+        return f"Package Names: {json.dumps(apps)}\nApp Sizes: {json.dumps(sizes)}", 0
+    m = re.fullmatch(r"settings get global (\S+)", cmd)
+    if m:
+        return s["settings"].get(m.group(1), "1.0"), 0
+    m = re.fullmatch(r"settings put global (\S+) (\S+)", cmd)
+    if m:
+        s["settings"][m.group(1)] = m.group(2)
+        return "", 0
+    m = re.fullmatch(r"pm uninstall -k --user 0 (\S+)", cmd)
+    if m:
+        p = m.group(1)
+        if p not in s["installed"]:
+            return "Failure [not installed for 0]", 1
+        s["installed"].remove(p)
+        s["removed"].append(p)
+        s["used_kb"] -= 180_000
+        return "Success", 0
+    m = re.fullmatch(r"cmd package install-existing --user 0 (\S+)", cmd)
+    if m:
+        p = m.group(1)
+        if p in s["removed"]:
+            s["removed"].remove(p)
+            s["installed"].append(p)
+            s["used_kb"] += 180_000
+        return f"Package {p} installed for user: 0", 0
+    if cmd.startswith("pm trim-caches"):
+        s["used_kb"] -= 900_000
+        return "", 0
+    if cmd.startswith("du -sk"):
+        return ("412000\t/sdcard/Android/data/com.whatsapp/cache\n"
+                "96000\t/sdcard/Android/data/com.instagram.android/cache\n"
+                "52000\t/sdcard/DCIM/.thumbnails"), 0
+    if cmd.startswith("rm -rf "):
+        s["used_kb"] -= 100_000
+        return "", 0
+    return "", 0  # fstrim, compile, appops and anything else: quietly "works"
+
+
+def main(argv: list[str]) -> int:
+    if argv[:2] == ["-s", SERIAL]:
+        argv = argv[2:]
+    if argv == ["devices"]:
+        print(f"List of devices attached\n{SERIAL}\tdevice")
+        return 0
+    if argv[:1] == ["shell"]:
+        s = load()
+        out, code = shell(" ".join(argv[1:]), s)
+        save(s)
+        if out:
+            print(out)
+        return code
+    print(f"fake adb: unsupported {argv}", file=sys.stderr)
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
