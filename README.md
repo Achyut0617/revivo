@@ -76,6 +76,7 @@ revivo/
 └── docs/       Status, developer guide, API, design history
 ```
 
+- [CHANGELOG.md](CHANGELOG.md): what changed in each version
 - [docs/STATUS.md](docs/STATUS.md): what works and what's still open
 - [docs/DEVELOP.md](docs/DEVELOP.md): running from source, tests, building installers, releasing
 - [docs/API.md](docs/API.md): the engine's local API

@@ -1,0 +1,47 @@
+name: Phone report
+description: Tell us how Revivo did on your phone (this is how brands move from "community" to "tested")
+labels: ["phone report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks! Only 1 of the 12 brand families has been tested on a real phone so far, so every report helps.
+        Paste the **CHECK report** (Reports → open it → **Copy report**). It has no serial number.
+  - type: input
+    id: phone
+    attributes:
+      label: Phone
+      description: Brand, model and Android / skin version (the first line of the CHECK report)
+      placeholder: Samsung Galaxy A52 · One UI 6.1 · Android 14
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: How did it go?
+      options:
+        - Everything worked
+        - Worked, but something looked wrong
+        - An app I needed was removed (UNDO fixed it)
+        - An app I needed was removed and UNDO did not bring it back
+        - It did not work at all
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: CHECK report
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: fix
+    attributes:
+      label: FIX / UNDO report (if you ran them)
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Revivo version
+      description: Bottom right of the window
+      placeholder: Revivo 1.0.0
