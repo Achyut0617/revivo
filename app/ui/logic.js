@@ -148,3 +148,14 @@ export function cleanPaths(items, picked) {
 export function phoneState(d) {
   return { text: d.message, connected: Boolean(d.serial), needsAdb: d.adb === false };
 }
+
+/** Footer text for {app, engine} versions; `mismatch` when both are known and differ. */
+export function versionText(v) {
+  if (!v || !v.app) return { text: "", mismatch: false };
+  if (!v.engine) return { text: `Revivo ${v.app}`, mismatch: false };
+  const mismatch = v.engine !== v.app;
+  return {
+    text: mismatch ? `Revivo ${v.app} · engine ${v.engine} (versions differ: reinstall Revivo)` : `Revivo ${v.app}`,
+    mismatch,
+  };
+}

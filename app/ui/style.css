@@ -86,3 +86,6 @@ dialog h2 { margin: 0 0 10px; font-size: 16px; }
 dialog pre { white-space: pre-wrap; font: inherit; max-height: 50vh; overflow: auto; margin: 0 0 16px; }
 dialog .buttons { display: flex; justify-content: flex-end; gap: 10px; }
 dialog .primary.danger { background: var(--bad); border-color: var(--bad); color: #fff; }
+.version { margin-left: auto; }
+.busy:not([hidden]) + .version { margin-left: 12px; }
+.version.warn { color: var(--bad); }

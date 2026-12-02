@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-import { gb, phoneLine, phoneState, reportRows, scoreClass, sizeText, sortFindings, topApps, topSuggestions } from "../ui/logic.js";
+import { gb, phoneLine, phoneState, reportRows, versionText, scoreClass, sizeText, sortFindings, topApps, topSuggestions } from "../ui/logic.js";
 
 const fixture = (n) => JSON.parse(readFileSync(new URL(`../core/tests/fixtures/${n}`, import.meta.url)));
 
@@ -66,4 +66,12 @@ test("phone state asks for ADB only when the engine says it is missing", () => {
   assert.deepEqual(phoneState({ serial: "abc", message: "Connected (abc)", adb: true }),
     { text: "Connected (abc)", connected: true, needsAdb: false });
   assert.equal(phoneState({ serial: null, message: "No phone" }).needsAdb, false); // older engine
+});
+
+test("version text warns only when app and engine differ", () => {
+  assert.deepEqual(versionText({ app: "1.0.0", engine: "1.0.0" }), { text: "Revivo 1.0.0", mismatch: false });
+  assert.equal(versionText({ app: "1.0.0", engine: "0.9.0" }).mismatch, true);
+  assert.match(versionText({ app: "1.0.0", engine: "0.9.0" }).text, /reinstall/);
+  assert.deepEqual(versionText({ app: "1.0.0", engine: null }), { text: "Revivo 1.0.0", mismatch: false });
+  assert.equal(versionText(null).text, "");
 });

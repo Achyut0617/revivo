@@ -7,6 +7,12 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+/// `GET /version` (engines before 1.0.0 don't have it).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Version {
+    pub engine: String,
+}
+
 /// `GET /devices`. `adb` is false when ADB isn't installed yet (absent on older engines).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Devices {

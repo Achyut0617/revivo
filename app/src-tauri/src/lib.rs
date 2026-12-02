@@ -147,6 +147,19 @@ async fn setup_adb(app: AppHandle, state: State<'_, AppState>) -> Result<Job, St
     run_job(app, &state, |c| c.setup_adb()).await
 }
 
+#[derive(Clone, Serialize)]
+struct Versions {
+    app: &'static str,
+    /// `None` if the engine is not running or too old to say.
+    engine: Option<String>,
+}
+
+#[tauri::command]
+async fn versions(state: State<'_, AppState>) -> Result<Versions, String> {
+    let engine = blocking(&state, |c| Ok(c.version().ok().map(|v| v.engine))).await.unwrap_or(None);
+    Ok(Versions { app: env!("CARGO_PKG_VERSION"), engine })
+}
+
 /// Where reports, backups and ADB live (shown so the user can find saved reports).
 #[tauri::command]
 fn data_folder(state: State<'_, AppState>) -> Option<String> {
@@ -217,6 +230,7 @@ pub fn run() {
             checkup,
             setup_adb,
             data_folder,
+            versions,
             advice,
             feedback,
             plan,

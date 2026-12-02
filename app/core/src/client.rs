@@ -113,6 +113,10 @@ impl Client {
         self.call("POST", path, v)
     }
 
+    pub fn version(&self) -> Result<Version> {
+        self.get("/version")
+    }
+
     pub fn devices(&self) -> Result<Devices> {
         self.get("/devices")
     }
@@ -258,6 +262,13 @@ mod tests {
         let (c, rx) = one(200, r#"{"job":"dl1"}"#);
         assert_eq!(c.setup_adb().unwrap().job, "dl1");
         assert!(rx.recv().unwrap().to_ascii_lowercase().starts_with("post /setup/adb http/1.1"));
+    }
+
+    #[test]
+    fn version_call() {
+        let (c, rx) = one(200, r#"{"engine":"1.0.0"}"#);
+        assert_eq!(c.version().unwrap().engine, "1.0.0");
+        assert!(rx.recv().unwrap().to_ascii_lowercase().starts_with("get /version http/1.1"));
     }
 
     #[test]

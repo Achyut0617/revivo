@@ -2,7 +2,7 @@
 // engine's port or token. All text from the engine is inserted with textContent (no innerHTML).
 
 import {
-  KIND_LABEL, buildFixBody, cleanPaths, cleanTotal, fixConfirmText, fixSummary, phoneLine, phoneState, reportRows, scoreClass,
+  KIND_LABEL, buildFixBody, cleanPaths, cleanTotal, fixConfirmText, fixSummary, phoneLine, phoneState, reportRows, scoreClass, versionText,
   sizeText, sortFindings, stepSummary, topApps, topSuggestions, verb,
 } from "./logic.js";
 
@@ -62,7 +62,14 @@ function applyEngine(s) {
     : s.error || "Starting the Revivo engine…";
   $("btn-restart").hidden = !s.error;
   setBusy(busy ? $("busy").textContent : "");
-  if (s.ready) refreshPhone();
+  if (s.ready) {
+    refreshPhone();
+    invoke("versions").then((v) => {
+      const t = versionText(v);
+      $("version").textContent = t.text;
+      $("version").classList.toggle("warn", t.mismatch);
+    }).catch(() => {});
+  }
 }
 
 async function refreshPhone() {
