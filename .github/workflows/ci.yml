@@ -23,6 +23,21 @@ jobs:
       - run: python -m pytest -q
         working-directory: engine
 
+  engine-bundle:
+    name: Bundled engine builds and starts (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r engine/requirements.txt
+      - name: Freeze the engine like the installer does
+        run: python scripts/build_engine.py
+        env:
+          TAURI_TARGET_TRIPLE: x86_64-unknown-linux-gnu
+      - run: python scripts/smoke_engine.py
+
   desktop-core:
     name: Desktop core + UI tests (${{ matrix.os }})
     strategy:
