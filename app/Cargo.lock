@@ -2500,7 +2500,7 @@ dependencies = [
 
 [[package]]
 name = "revivo-core"
-version = "0.3.0"
+version = "1.0.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -2510,7 +2510,7 @@ dependencies = [
 
 [[package]]
 name = "revivo-desktop"
-version = "0.3.0"
+version = "1.0.0"
 dependencies = [
  "revivo-core",
  "serde",
