@@ -219,8 +219,9 @@ async function doCheck() {
 // ---- confirm dialog -----------------------------------------------------------------------------
 
 /** Modal yes/no. Resolves true only if the user presses the OK button. */
-export function ask(title, text, okLabel = "OK", danger = false) {
+export function ask(title, text, okLabel = "OK", danger = false, notice = false) {
   const d = $("ask");
+  $("ask-no").hidden = notice;
   $("ask-title").textContent = title;
   $("ask-text").textContent = text;
   $("ask-yes").textContent = okLabel;
@@ -229,7 +230,7 @@ export function ask(title, text, okLabel = "OK", danger = false) {
   return new Promise((resolve) => {
     d.addEventListener("close", () => resolve(d.returnValue === "yes"), { once: true });
     d.showModal();
-    $("ask-no").focus();
+    (notice ? $("ask-yes") : $("ask-no")).focus();
   });
 }
 
@@ -466,6 +467,9 @@ $("btn-restart").addEventListener("click", async () => {
 });
 
 listen("engine", (e) => applyEngine(e.payload));
+listen("close-blocked", () =>
+  ask("Please wait", "Revivo is still changing the phone. Close it when this job has finished, " +
+    "otherwise the phone may be left half-fixed.", "OK", false, true));
 invoke("engine_status").then(applyEngine);
 setInterval(refreshPhone, 5000);
 setBusy("");

@@ -11,7 +11,7 @@ use revivo_core::engine::{Engine, START_TIMEOUT};
 use revivo_core::jobs::{wait_job, Poll};
 use revivo_core::types::*;
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager, RunEvent, State};
+use tauri::{AppHandle, Emitter, Manager, RunEvent, State, WindowEvent};
 
 #[derive(Default)]
 struct AppState {
@@ -226,6 +226,15 @@ pub fn run() {
             let handle = app.handle().clone();
             std::thread::spawn(move || start_engine(&handle)); // window shows at once; UI waits for "engine"
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            // Closing mid-job would stop the engine while it is changing the phone.
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                if *window.state::<AppState>().busy.lock().unwrap() {
+                    api.prevent_close();
+                    let _ = window.emit("close-blocked", ());
+                }
+            }
         })
         .invoke_handler(tauri::generate_handler![
             engine_status,

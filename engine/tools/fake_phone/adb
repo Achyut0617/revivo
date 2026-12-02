@@ -6,13 +6,15 @@
 It answers the commands Revivo sends with data recorded from the real test phone. It remembers
 changes in a small JSON file (FAKE_PHONE_STATE, default <tmp>/revivo-fake-phone.json), so FIX
 really removes apps and slows nothing, UNDO brings them back, and the next CHECK scores higher.
-Delete that file to start over. Linux and macOS only (it is a Python script named `adb`).
+Delete that file to start over. Set FAKE_PHONE_DELAY=0.5 to make each command take that many
+seconds (to watch long jobs). Linux and macOS only (it is a Python script named `adb`).
 """
 import json
 import os
 import re
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -109,6 +111,7 @@ def main(argv: list[str]) -> int:
         print(f"List of devices attached\n{SERIAL}\tdevice")
         return 0
     if argv[:1] == ["shell"]:
+        time.sleep(float(os.environ.get("FAKE_PHONE_DELAY") or 0))
         s = load()
         out, code = shell(" ".join(argv[1:]), s)
         save(s)
