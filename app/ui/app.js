@@ -33,6 +33,32 @@ export function show(...nodes) {
   view.scrollTop = 0;
 }
 
+/** Copy text to the clipboard; falls back to a hidden textarea where the Clipboard API is missing. */
+export async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const t = el("textarea", { readonly: true, style: "position:fixed;opacity:0" });
+    t.value = text;
+    document.body.append(t);
+    t.select();
+    const ok = document.execCommand("copy");
+    t.remove();
+    return ok;
+  }
+}
+
+/** A "Copy report" button that says "Copied" for a moment. */
+export function copyButton(text) {
+  const b = el("button", { class: "small" }, "Copy report");
+  b.addEventListener("click", async () => {
+    b.textContent = (await copyText(text)) ? "Copied ✓" : "Copy failed";
+    setTimeout(() => (b.textContent = "Copy report"), 1800);
+  });
+  return b;
+}
+
 export function errorCard(title, err) {
   return el("section", { class: "card error" }, el("h2", {}, title), el("p", {}, String(err)));
 }
@@ -145,7 +171,7 @@ function adviceCard(advice, err) {
   return card;
 }
 
-export function renderCheck(r, advice, adviceErr, saved) {
+export function renderCheck(r, advice, adviceErr, saved, text) {
   const cls = scoreClass(r.score);
   const head = el("section", { class: "card grid" },
     el("div", { class: "score" }, el("div", { class: `n ${cls}` }, r.score ?? "?"), el("div", { class: "muted" }, "score / 100")),
@@ -163,7 +189,10 @@ export function renderCheck(r, advice, adviceErr, saved) {
     apps.length
       ? el("table", { class: "rows" }, apps.map(([p, s]) => el("tr", {}, el("td", {}, s), el("td", {}, p))))
       : el("p", { class: "muted" }, "unavailable"));
-  const note = saved ? el("p", { class: "muted saved", id: "saved-note" }, `Report saved: ${saved}`) : null;
+  const note = saved
+    ? el("div", { class: "saved-row" }, el("p", { class: "muted saved", id: "saved-note" }, `Report saved: ${saved}`),
+        text ? copyButton(text) : null)
+    : null;
   show(head, ...quirks, adviceCard(advice, adviceErr), big, note);
 }
 
@@ -173,7 +202,7 @@ async function doCheck() {
     const res = await invoke("checkup"); // one read of the phone gives CHECK and Advice
     const r = res.report;
     $("phone").textContent = phoneLine(r.device) || $("phone").textContent;
-    renderCheck(r, res.advice, res.advice ? null : "Advice unavailable for this check.", res.saved);
+    renderCheck(r, res.advice, res.advice ? null : "Advice unavailable for this check.", res.saved, res.text);
     invoke("data_folder").then((dir) => {
       const n = document.getElementById("saved-note");
       if (dir && n) n.textContent = `Report saved: ${dir}/reports/${res.saved}`;
@@ -373,7 +402,7 @@ export function renderReport(name, text) {
   show(
     el("div", { class: "bar top-bar" },
       el("button", { class: "small", onclick: doReports }, "← All reports"),
-      el("span", { class: "sum" }, reportLabel(name))),
+      el("span", { class: "sum" }, reportLabel(name)), copyButton(text)),
     el("section", { class: "card" }, el("pre", { class: "log report" }, text)),
   );
 }

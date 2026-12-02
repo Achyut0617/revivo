@@ -131,6 +131,9 @@ pub struct Checkup {
     #[serde(default)]
     pub advice: Option<Advice>,
     pub saved: String,
+    /// The saved report's text (for copying).
+    #[serde(default)]
+    pub text: String,
 }
 
 /// Body of `POST /advice/feedback`.
@@ -229,6 +232,7 @@ mod tests {
         assert_eq!(c.report["score"], 99);
         assert_eq!(c.advice.unwrap().suggestions[0].action, "anim_half");
         assert!(c.saved.ends_with("-check.txt"));
+        assert_eq!(c.text, "Score: 99/100");
         let bare: Checkup = serde_json::from_str(r#"{"report": {}, "advice": null, "saved": "x.txt"}"#).unwrap();
         assert!(bare.advice.is_none());
     }
