@@ -72,3 +72,18 @@ def test_quirk_hints_listed():
 
 def test_report_without_device_still_works():
     assert format_report(BASE).startswith("Score:")
+
+
+def test_plural():
+    from revivo.engine.report import plural
+    assert plural(1, "app") == "1 app"
+    assert plural(0, "item") == "0 items"
+    assert plural(13, "app") == "13 apps"
+
+
+def test_one_bloat_app_is_singular():
+    from revivo.engine.ai.findings import find_problems
+    from revivo.engine.report import format_report
+    r = {"bloat_present": ["com.miui.msa.global"], "score": 90}
+    assert "Removable bloat: 1 app\n" in format_report(r) + "\n"
+    assert any(f.evidence == "1 app can be removed safely" for f in find_problems(r))

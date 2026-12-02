@@ -7,6 +7,11 @@ from pathlib import Path
 U = "unavailable"
 
 
+def plural(n: int, word: str) -> str:
+    """'1 app', '2 apps', '0 items'."""
+    return f"{n} {word}{'' if n == 1 else 's'}"
+
+
 def _gb(kb):
     return f"{kb / 1024 / 1024:.1f}" if kb is not None else U
 
@@ -60,7 +65,7 @@ def format_report(r: dict) -> str:
         lines.append(f"Removable bloat: {U}")
         bloat = []
     else:
-        lines.append(f"Removable bloat: {len(bloat)} apps")
+        lines.append(f"Removable bloat: {plural(len(bloat), 'app')}")
     lines += [f"  - {p}" for p in bloat]
     lines.append("Biggest apps:")
     top = r.get("top_apps") or []

@@ -2,7 +2,7 @@
 // engine's port or token. All text from the engine is inserted with textContent (no innerHTML).
 
 import {
-  KIND_LABEL, buildFixBody, cleanPaths, cleanTotal, fixConfirmText, fixSummary, phoneLine, phoneState, reportRows, scoreClass, versionText, reportLabel, newestFirst, scoreChange,
+  KIND_LABEL, buildFixBody, cleanPaths, cleanTotal, fixConfirmText, fixSummary, phoneLine, phoneState, reportRows, scoreClass, versionText, reportLabel, newestFirst, scoreChange, plural,
   sizeText, sortFindings, stepSummary, topApps, topSuggestions, verb,
 } from "./logic.js";
 
@@ -289,7 +289,7 @@ export function renderFix(plan) {
   const apply = el("button", { class: "primary" }, "Apply FIX…");
   const refresh = () => {
     const body = buildFixBody(plan, pkgs, acts);
-    sum.textContent = `${fixSummary(body)} · ${body.actions.length} speed-up${body.actions.length === 1 ? "" : "s"}`;
+    sum.textContent = `${fixSummary(body)} · ${plural(body.actions.length, "speed-up")}`;
     apply.disabled = isBusy() || (!body.remove.length && !body.restrict.length && !body.actions.length);
   };
   const appRow = (c) =>
@@ -364,7 +364,7 @@ export function renderClean(items) {
   del.addEventListener("click", async () => {
     const paths = cleanPaths(items, picked);
     const total = sizeText(cleanTotal(items, picked));
-    const msg = `Delete ${paths.length} items (${total})?\n\nDeleted files can't be restored (UNDO does not cover deep clean).`;
+    const msg = `Delete ${plural(paths.length, "item")} (${total})?\n\nDeleted files can't be restored (UNDO does not cover deep clean).`;
     if (await ask("Delete?", msg, "Delete", true)) {
       await runJob("DEEP CLEAN", "Deleting…", "deepclean_clean", { paths });
     }

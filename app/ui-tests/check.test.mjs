@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-import { gb, phoneLine, phoneState, reportRows, versionText, scoreClass, sizeText, sortFindings, topApps, topSuggestions } from "../ui/logic.js";
+import { gb, phoneLine, phoneState, plural, reportRows, versionText, scoreClass, sizeText, sortFindings, topApps, topSuggestions } from "../ui/logic.js";
 
 const fixture = (n) => JSON.parse(readFileSync(new URL(`../core/tests/fixtures/${n}`, import.meta.url)));
 
@@ -74,4 +74,10 @@ test("version text warns only when app and engine differ", () => {
   assert.match(versionText({ app: "1.0.0", engine: "0.9.0" }).text, /reinstall/);
   assert.deepEqual(versionText({ app: "1.0.0", engine: null }), { text: "Revivo 1.0.0", mismatch: false });
   assert.equal(versionText(null).text, "");
+});
+
+test("plural counts read right", () => {
+  assert.equal(plural(1, "item"), "1 item");
+  assert.equal(plural(2, "speed-up"), "2 speed-ups");
+  assert.equal(plural(0, "app"), "0 apps");
 });

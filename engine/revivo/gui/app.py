@@ -14,7 +14,7 @@ from revivo.engine.checks import run_checks
 from revivo.engine.deepclean import clean, removed_packages, scan
 from revivo.engine.detect import DeviceInfo
 from revivo.engine.fixes import BLOCKED_HINT, FixPlan, plan_from_selection, run_fixes, undo_all
-from revivo.engine.report import device_lines, format_advice, format_report, format_steps, save_report
+from revivo.engine.report import device_lines, format_advice, format_report, format_steps, plural, save_report
 from revivo.engine.rulebook import load_rulebook
 from revivo.engine.selection import Selection, select_packages
 from revivo.paths import app_base  # noqa: F401  (re-exported for older imports)
@@ -22,7 +22,7 @@ from revivo.paths import app_base  # noqa: F401  (re-exported for older imports)
 
 def fix_summary(plan: FixPlan) -> str:
     n = len(plan.remove)
-    return f"{n} app{'' if n == 1 else 's'} will be removed, {len(plan.restrict)} restricted"
+    return f"{plural(n, 'app')} will be removed, {len(plan.restrict)} restricted"
 
 
 def size_text(kb: int) -> str:
@@ -275,7 +275,7 @@ class App:
         removed = removed_packages(self.base / "backups")
         self.clean_ctx = (brand, removed)
         self.clean_items = scan(self.adb, brand, removed)
-        self.log(f"Found {len(self.clean_items)} items, {size_text(sum(i.kb for i in self.clean_items))} in total.")
+        self.log(f"Found {plural(len(self.clean_items), 'item')}, {size_text(sum(i.kb for i in self.clean_items))} in total.")
 
     def ask_clean(self):
         items = self.clean_items
@@ -308,7 +308,7 @@ class App:
             if not chosen:
                 return
             total = size_text(sum(i.kb for i in chosen))
-            if messagebox.askyesno("Delete?", f"Delete {len(chosen)} items ({total})?\n\n"
+            if messagebox.askyesno("Delete?", f"Delete {plural(len(chosen), 'item')} ({total})?\n\n"
                                    "Deleted files can't be restored (UNDO does not cover deep clean).",
                                    parent=win):
                 win.destroy()

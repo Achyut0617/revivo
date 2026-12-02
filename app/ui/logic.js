@@ -3,6 +3,9 @@
 
 export const U = "unavailable";
 
+/** "1 app", "2 apps", "0 items". */
+export const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
 const v = (x, suffix = "") => (x === null || x === undefined ? U : `${x}${suffix}`);
 export const gb = (kb) => (kb === null || kb === undefined ? U : (kb / 1024 / 1024).toFixed(1));
 
@@ -82,7 +85,7 @@ export function topSuggestions(advice, limit = 6) {
 /** Same text as fix_summary() in the Tkinter app. */
 export function fixSummary(body) {
   const n = (body.remove || []).length;
-  return `${n} app${n === 1 ? "" : "s"} will be removed, ${(body.restrict || []).length} restricted`;
+  return `${plural(n, "app")} will be removed, ${(body.restrict || []).length} restricted`;
 }
 
 export const verb = (action) => (action === "restrict" ? "Stop in background" : "Remove");

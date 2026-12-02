@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 
+from ..report import plural
+
 SEVERITY_ORDER = {"high": 0, "medium": 1, "low": 2}
 HUGE_APP_BYTES = 2 * 1024 ** 3
 
@@ -76,7 +78,7 @@ def _bloat(r: dict):
     if not bloat:
         return None
     sev = "medium" if len(bloat) >= 10 else "low"
-    return Finding("bloat", sev, "Removable bloat is installed", f"{len(bloat)} apps can be removed safely")
+    return Finding("bloat", sev, "Removable bloat is installed", f"{plural(len(bloat), 'app')} can be removed safely")
 
 
 def _huge_app(r: dict):
