@@ -2,7 +2,7 @@
 // engine's port or token. All text from the engine is inserted with textContent (no innerHTML).
 
 import {
-  KIND_LABEL, buildFixBody, cleanPaths, cleanTotal, fixConfirmText, fixSummary, phoneLine, phoneState, reportRows, scoreClass, versionText, reportLabel, newestFirst, scoreChange, plural,
+  KIND_LABEL, buildFixBody, cleanPaths, cleanTotal, fixConfirmText, fixSummary, phoneLine, phoneState, reportRows, scoreClass, versionText, reportLabel, newestFirst, scoreChange, plural, shortcutFor,
   sizeText, sortFindings, stepSummary, topApps, topSuggestions, verb,
 } from "./logic.js";
 
@@ -486,6 +486,14 @@ $("btn-restart").addEventListener("click", async () => {
   } catch (err) {
     applyEngine({ ready: false, error: String(err) });
   }
+});
+
+document.addEventListener("keydown", (e) => {
+  const id = shortcutFor(e);
+  if (!id || $("ask").open) return;
+  e.preventDefault();
+  const b = $(id);
+  if (!b.disabled) b.click();
 });
 
 listen("engine", (e) => applyEngine(e.payload));

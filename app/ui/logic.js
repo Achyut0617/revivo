@@ -186,3 +186,12 @@ export function scoreChange(score, previous) {
   if (d === 0) return { text: `same as ${when}`, cls: "" };
   return { text: `${d > 0 ? "+" : "−"}${Math.abs(d)} since ${when}`, cls: d > 0 ? "good" : "bad" };
 }
+
+const SHORTCUTS = { c: "btn-check", f: "btn-fix", u: "btn-undo", d: "btn-clean", r: "btn-reports" };
+
+/** Button id for an Alt+letter key press (no Ctrl/Meta/Shift), else null. */
+export function shortcutFor(e) {
+  if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.repeat) return null;
+  const k = (e.code || "").startsWith("Key") ? e.code.slice(3).toLowerCase() : (e.key || "").toLowerCase();
+  return SHORTCUTS[k] || null;
+}
