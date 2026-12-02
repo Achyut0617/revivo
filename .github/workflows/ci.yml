@@ -19,7 +19,9 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
+        working-directory: engine
       - run: python -m pytest -q
+        working-directory: engine
 
   desktop-core:
     name: Desktop core + UI tests (${{ matrix.os }})
@@ -36,13 +38,13 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: desktop
+          workspaces: app
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
       - run: cargo test -p revivo-core
-        working-directory: desktop
-      - run: node --test desktop/ui-tests/*.test.mjs
+        working-directory: app
+      - run: node --test app/ui-tests/*.test.mjs
         shell: bash
 
   desktop-build:
@@ -63,9 +65,9 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: desktop
+          workspaces: app
       - run: cargo build --release -p revivo-desktop
-        working-directory: desktop
+        working-directory: app
       - uses: actions/setup-python@v5
         if: runner.os == 'Windows'
         with:
@@ -75,14 +77,15 @@ jobs:
         run: |
           pip install -r requirements.txt
           pyinstaller --onefile --windowed --name Revivo --add-data "rulebook;rulebook" run.py
+        working-directory: engine
       - name: Collect
         shell: bash
         run: |
           mkdir out
           if [ "$RUNNER_OS" = "Windows" ]; then
-            cp desktop/target/release/revivo-desktop.exe dist/Revivo.exe out/
+            cp app/target/release/revivo-desktop.exe engine/dist/Revivo.exe out/
           else
-            cp desktop/target/release/revivo-desktop out/
+            cp app/target/release/revivo-desktop out/
           fi
       - uses: actions/upload-artifact@v4
         with:

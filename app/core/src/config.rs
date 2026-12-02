@@ -75,13 +75,12 @@ fn is_source_root(dir: &Path) -> bool {
     dir.join("run.py").is_file() && dir.join("revivo").join("api").join("server.py").is_file()
 }
 
-/// The nearest folder (each start, then its ancestors) that is a Revivo source checkout.
+/// The nearest engine folder: each start and its ancestors, or their `engine/` subfolder
+/// (the repo keeps the Python engine in `engine/` next to `app/`).
 pub fn find_source_root(starts: &[&Path]) -> Option<PathBuf> {
-    starts
-        .iter()
-        .flat_map(|s| s.ancestors())
-        .find(|d| is_source_root(d))
-        .map(Path::to_path_buf)
+    starts.iter().flat_map(|s| s.ancestors()).find_map(|d| {
+        [d.to_path_buf(), d.join("engine")].into_iter().find(|c| is_source_root(c))
+    })
 }
 
 pub const NOT_FOUND: &str = "Revivo engine not found. Put Revivo.exe next to this app, \
@@ -102,10 +101,10 @@ pub fn locate_engine(
     let root = match env("REVIVO_HOME").filter(|s| !s.trim().is_empty()) {
         Some(home) => {
             let home = PathBuf::from(home.trim());
-            if !is_source_root(&home) {
-                return Err(format!("REVIVO_HOME={} has no run.py and revivo/ package.", home.display()));
-            }
-            home
+            [home.clone(), home.join("engine")]
+                .into_iter()
+                .find(|c| is_source_root(c))
+                .ok_or_else(|| format!("REVIVO_HOME={} has no run.py and revivo/ package.", home.display()))?
         }
         None => {
             let starts: Vec<&Path> = cwd.into_iter().chain(exe_dir).collect();
@@ -159,12 +158,22 @@ mod tests {
     fn source_root_found_from_nested_cwd() {
         let t = tempfile::tempdir().unwrap();
         source_tree(t.path());
-        let deep = t.path().join("desktop/src-tauri");
+        let deep = t.path().join("tools/sub");
         fs::create_dir_all(&deep).unwrap();
         let s = locate_engine(None, Some(&deep), &env_of(&[])).unwrap();
         assert_eq!(s.base, t.path());
         assert_eq!(s.prefix, vec![t.path().join("run.py").into_os_string()]);
         assert_eq!(s.program, OsString::from(default_python()));
+    }
+
+    #[test]
+    fn engine_folder_found_from_app_folder() {
+        let t = tempfile::tempdir().unwrap();
+        source_tree(&t.path().join("engine"));
+        let deep = t.path().join("app/src-tauri");
+        fs::create_dir_all(&deep).unwrap();
+        let s = locate_engine(None, Some(&deep), &env_of(&[])).unwrap();
+        assert_eq!(s.base, t.path().join("engine"));
     }
 
     #[test]

@@ -1,11 +1,17 @@
-tools/platform-tools/
-backups/
-reports/
+# Engine run data (source mode keeps it in engine/)
+engine/tools/platform-tools/
+engine/backups/
+engine/reports/
+engine/.revivo/
+# Build output
 build/
 dist/
 *.spec
+app/target/
+app/src-tauri/binaries/
+app/src-tauri/gen/
+# Python
 __pycache__/
 .pytest_cache/
-.superpowers/
 .venv/
-.revivo/
+.superpowers/

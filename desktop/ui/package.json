@@ -1,6 +1,0 @@
-{
-  "name": "revivo-desktop-ui",
-  "private": true,
-  "type": "module",
-  "description": "Plain HTML/CSS/JS, no dependencies and no build step. Tests: node --test desktop/ui-tests/*.test.mjs"
-}

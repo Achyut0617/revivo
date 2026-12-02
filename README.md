@@ -47,7 +47,7 @@ learns what you found useful. It starts the engine by itself and stops it when y
 
 - **Windows:** put `revivo-desktop.exe` next to `Revivo.exe` (CI builds both: artifact `revivo-desktop-Windows`)
   and run `revivo-desktop.exe`.
-- **From source (any OS):** `pip install -r requirements.txt`, then `cd desktop && cargo run -p revivo-desktop`.
+- **From source (any OS):** `pip install -r requirements.txt`, then `cd app && cargo run -p revivo-desktop`.
   It finds `run.py` by walking up from the current folder; set `REVIVO_HOME` (repo folder) or
   `REVIVO_PYTHON` (which Python) if needed. Linux needs `libwebkit2gtk-4.1-dev` to build.
 - If an engine is already running on port 8765 (`python run.py --api`), the app uses it instead.
@@ -86,16 +86,16 @@ curl -H "X-Revivo-Token: $(cat .revivo/token)" http://127.0.0.1:8765/devices
 Camera quality, OS rollback, root-only tweaks. Software can't fix a worn battery.
 
 ## Develop
-- Tests: `python -m pytest -q` (engine), `cd desktop && cargo test -p revivo-core` (desktop core),
-  `node --test desktop/ui-tests/*.test.mjs` (desktop UI helpers). CI runs all three on every push.
-- Desktop app: `cd desktop && cargo run -p revivo-desktop`; release build `cargo build --release -p revivo-desktop`
+- Tests: `cd engine && python -m pytest -q` (engine), `cd app && cargo test -p revivo-core` (desktop core),
+  `node --test app/ui-tests/*.test.mjs` (desktop UI helpers). CI runs all three on every push.
+- Desktop app: `cd app && cargo run -p revivo-desktop`; release build `cargo build --release -p revivo-desktop`
 - Refresh the UAD-ng list: `python tools/update_rulebook.py` (records the commit in `rulebook/SOURCE.md`)
 - Build: `pyinstaller --onefile --windowed --name Revivo --add-data "rulebook;rulebook" run.py`
 
 Layout: `rulebook/` (data shared by every app: brands, overrides, protected list, action catalog, remedies,
 schemas), `revivo/engine/` (detect, selection, fixes, deep clean, checks), `revivo/engine/ai/` (findings,
-suggestions, ranking, learning), `revivo/api/`, `revivo/gui/`, `desktop/core/` (Rust: engine client, start/stop,
-jobs), `desktop/src-tauri/` (Tauri shell), `desktop/ui/` (HTML/CSS/JS, no build step).
+suggestions, ranking, learning), `revivo/api/`, `revivo/gui/`, `app/core/` (Rust: engine client, start/stop,
+jobs), `app/src-tauri/` (Tauri shell), `app/ui/` (HTML/CSS/JS, no build step).
 
 ## License
 GPL-3.0, see [LICENSE](LICENSE). (Release v0.1.0 was published under MIT.)

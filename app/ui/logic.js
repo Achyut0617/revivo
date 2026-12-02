@@ -1,4 +1,4 @@
-// Pure helpers for the Revivo desktop UI. No DOM, no Tauri: tested with `node --test desktop/ui`.
+// Pure helpers for the Revivo desktop UI. No DOM, no Tauri: tested with `node --test app/ui-tests/*.test.mjs`.
 // Wording follows the Tkinter app and revivo/engine/report.py so both apps say the same things.
 
 export const U = "unavailable";
