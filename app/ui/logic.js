@@ -159,3 +159,17 @@ export function versionText(v) {
     mismatch,
   };
 }
+
+const KIND_NAMES = { check: "CHECK", fix: "FIX", deepclean: "DEEP CLEAN", undo: "UNDO" };
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** "20261202-101500-check.txt" → "2 Dec 2026, 10:15 · CHECK"; unknown shapes come back as-is. */
+export function reportLabel(name) {
+  const m = /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})\d{2}-([a-z]+)\.txt$/.exec(name);
+  if (!m || +m[2] < 1 || +m[2] > 12) return name;
+  const [, y, mo, d, h, mi, kind] = m;
+  return `${+d} ${MONTHS[+mo - 1]} ${y}, ${h}:${mi} · ${KIND_NAMES[kind] || kind.toUpperCase()}`;
+}
+
+/** Report names newest first (their names start with the date and time). */
+export const newestFirst = (names) => [...names].sort().reverse();

@@ -7,6 +7,13 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+/// `GET /reports/{name}`
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ReportText {
+    pub name: String,
+    pub text: String,
+}
+
 /// `GET /version` (engines before 1.0.0 don't have it).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Version {

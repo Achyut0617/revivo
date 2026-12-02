@@ -2,7 +2,7 @@
 // engine's port or token. All text from the engine is inserted with textContent (no innerHTML).
 
 import {
-  KIND_LABEL, buildFixBody, cleanPaths, cleanTotal, fixConfirmText, fixSummary, phoneLine, phoneState, reportRows, scoreClass, versionText,
+  KIND_LABEL, buildFixBody, cleanPaths, cleanTotal, fixConfirmText, fixSummary, phoneLine, phoneState, reportRows, scoreClass, versionText, reportLabel, newestFirst,
   sizeText, sortFindings, stepSummary, topApps, topSuggestions, verb,
 } from "./logic.js";
 
@@ -367,6 +367,44 @@ async function doClean() {
   }
 }
 
+// ---- REPORTS ----------------------------------------------------------------------------------
+
+export function renderReport(name, text) {
+  show(
+    el("div", { class: "bar top-bar" },
+      el("button", { class: "small", onclick: doReports }, "← All reports"),
+      el("span", { class: "sum" }, reportLabel(name))),
+    el("section", { class: "card" }, el("pre", { class: "log report" }, text)),
+  );
+}
+
+async function openReport(name) {
+  try {
+    const r = await invoke("report_text", { name });
+    renderReport(r.name, r.text);
+  } catch (err) {
+    show(errorCard("Report", err));
+  }
+}
+
+async function doReports() {
+  try {
+    const names = newestFirst(await invoke("reports"));
+    const dir = await invoke("data_folder").catch(() => null);
+    show(
+      el("section", { class: "card" },
+        el("h2", {}, `Saved reports (${names.length})`),
+        dir ? el("p", { class: "muted saved" }, `Folder: ${dir}/reports`) : null,
+        names.length
+          ? el("ul", { class: "plain reports" },
+              names.map((n) => el("li", {}, el("button", { class: "link", onclick: () => openReport(n) }, reportLabel(n)))))
+          : el("p", { class: "muted" }, "No reports yet. Every CHECK, FIX and DEEP CLEAN saves one.")),
+    );
+  } catch (err) {
+    show(errorCard("Reports", err));
+  }
+}
+
 // ---- ADB setup ----------------------------------------------------------------------------------
 
 async function doGetAdb() {
@@ -385,6 +423,7 @@ $("btn-fix").addEventListener("click", doFix);
 $("btn-undo").addEventListener("click", doUndo);
 $("btn-clean").addEventListener("click", doClean);
 $("btn-adb").addEventListener("click", doGetAdb);
+$("btn-reports").addEventListener("click", doReports);
 $("btn-restart").addEventListener("click", async () => {
   $("btn-restart").hidden = true;
   applyEngine({ ready: false, error: null });

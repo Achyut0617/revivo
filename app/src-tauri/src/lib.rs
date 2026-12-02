@@ -214,6 +214,11 @@ async fn reports(state: State<'_, AppState>) -> Result<Vec<String>, String> {
     blocking(&state, |c| c.reports().map_err(|e| e.to_string())).await
 }
 
+#[tauri::command]
+async fn report_text(state: State<'_, AppState>, name: String) -> Result<ReportText, String> {
+    blocking(&state, move |c| c.report(&name).map_err(|e| e.to_string())).await
+}
+
 pub fn run() {
     let app = tauri::Builder::default()
         .manage(AppState::default())
@@ -238,7 +243,8 @@ pub fn run() {
             undo,
             deepclean_scan,
             deepclean_clean,
-            reports
+            reports,
+            report_text
         ])
         .build(tauri::generate_context!())
         .expect("error while building Revivo");

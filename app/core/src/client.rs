@@ -170,6 +170,15 @@ impl Client {
         self.get(&format!("/jobs/{id}"))
     }
 
+    /// One saved report's text. The name must look like `20261202-101500-check.txt`.
+    pub fn report(&self, name: &str) -> Result<ReportText> {
+        let stem = name.strip_suffix(".txt").unwrap_or("");
+        if stem.is_empty() || !stem.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
+            return Err(ClientError::BadResponse(format!("bad report name {name:?}")));
+        }
+        self.get(&format!("/reports/{name}"))
+    }
+
     pub fn reports(&self) -> Result<Vec<String>> {
         self.get("/reports")
     }
@@ -262,6 +271,17 @@ mod tests {
         let (c, rx) = one(200, r#"{"job":"dl1"}"#);
         assert_eq!(c.setup_adb().unwrap().job, "dl1");
         assert!(rx.recv().unwrap().to_ascii_lowercase().starts_with("post /setup/adb http/1.1"));
+    }
+
+    #[test]
+    fn report_name_is_checked_before_sending() {
+        let (c, rx) = one(200, r#"{"name":"20261202-101500-check.txt","text":"Score: 90/100"}"#);
+        assert_eq!(c.report("20261202-101500-check.txt").unwrap().text, "Score: 90/100");
+        assert!(rx.recv().unwrap().starts_with("GET /reports/20261202-101500-check.txt "));
+        let c = Client::new(1, "t"); // nothing listens on port 1: a bad name must fail before connecting
+        for bad in ["", ".txt", "../token", "a/b.txt", "a.json", "a b.txt"] {
+            assert!(matches!(c.report(bad), Err(ClientError::BadResponse(_))), "{bad}");
+        }
     }
 
     #[test]

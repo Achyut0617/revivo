@@ -89,3 +89,7 @@ dialog .primary.danger { background: var(--bad); border-color: var(--bad); color
 .version { margin-left: auto; }
 .busy:not([hidden]) + .version { margin-left: 12px; }
 .version.warn { color: var(--bad); }
+.actions .quiet { margin-left: auto; font-weight: 500; }
+.top-bar { position: static; justify-content: flex-start; margin: 0 0 10px; padding: 0; border: 0; background: none; }
+.reports li { padding: 4px 0; }
+pre.report { max-height: none; white-space: pre-wrap; }
