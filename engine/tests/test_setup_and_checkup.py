@@ -72,7 +72,8 @@ def test_devices_flags_adb_present(setup):
 def test_setup_adb_job_downloads_once(tmp_path):
     calls = []
 
-    def dl():
+    def dl(log):
+        log("Downloaded 100% of 7.0 MB")
         calls.append(1)
         state["found"] = "/x/adb"
         return "/x/adb"
@@ -81,12 +82,13 @@ def test_setup_adb_job_downloads_once(tmp_path):
     j = wait(c, c.post("/setup/adb", headers=H).json()["job"])
     assert j["status"] == "done" and j["results"][0]["status"] == "ok"
     assert any("ADB ready" in line for line in j["log"])
+    assert "Downloaded 100% of 7.0 MB" in j["log"]
     assert c.post("/setup/adb", headers=H).status_code == 409  # already installed now
     assert calls == [1]
 
 
 def test_setup_adb_failure_is_a_job_error(tmp_path):
-    def dl():
+    def dl(log):
         raise OSError("no internet")
 
     c, _ = client_with(tmp_path, None, dl)
@@ -129,3 +131,29 @@ def test_run_py_passes_data_folder(monkeypatch, tmp_path):
     monkeypatch.setattr("revivo.api.server.serve", lambda base, port, pid: seen.update(base=base, port=port, pid=pid))
     run.cli(["--api", "--port", "9001", "--parent-pid", "7", "--data", str(tmp_path)])
     assert seen == {"base": tmp_path, "port": 9001, "pid": 7}
+
+
+def test_progress_logger_logs_each_quarter_once():
+    from revivo.engine.adb import progress_logger
+    lines = []
+    hook = progress_logger(lines.append)
+    total = 4 * 1048576
+    for blocks in range(0, 4097):
+        hook(blocks, 1024, total)
+    hook(1, 1024, -1)  # unknown size: silent
+    assert lines == [f"Downloaded {p}% of 4.0 MB" for p in (25, 50, 75, 100)]
+
+
+def test_download_with_log_passes_a_progress_hook(tmp_path):
+    seen, lines = {}, []
+    inner = fake_zip({f"platform-tools/{adb_name()}": b"bin"})
+
+    def fetch(url, dest, hook=None):
+        seen["hook"] = hook
+        hook(1, 10, 10)
+        inner(url, dest)
+
+    download_platform_tools(tmp_path, fetch=fetch, log=lines.append)
+    assert seen["hook"] is not None
+    assert lines == ["Downloaded 25% of 0.0 MB", "Downloaded 50% of 0.0 MB", "Downloaded 75% of 0.0 MB",
+                     "Downloaded 100% of 0.0 MB", "Unpacking..."]

@@ -94,12 +94,33 @@ def find_adb(base: Path) -> str | None:
     return str(local) if local.exists() else None
 
 
-def download_platform_tools(base: Path, url: str | None = None, fetch=urllib.request.urlretrieve) -> str:
-    """Download and unzip Google's platform-tools into <base>/tools; returns the adb path."""
+def progress_logger(log, step: int = 25):
+    """A urlretrieve reporthook that logs "Downloaded 25%", "50%"... once per step."""
+    seen = {"next": step}
+
+    def hook(blocks: int, block_size: int, total: int) -> None:
+        if total <= 0:
+            return
+        pct = min(100, blocks * block_size * 100 // total)
+        while pct >= seen["next"] and seen["next"] <= 100:
+            log(f"Downloaded {seen['next']}% of {total / 1048576:.1f} MB")
+            seen["next"] += step
+
+    return hook
+
+
+def download_platform_tools(base: Path, url: str | None = None, fetch=urllib.request.urlretrieve,
+                            log=None) -> str:
+    """Download and unzip Google's platform-tools into <base>/tools; returns the adb path.
+    `log` (optional) gets progress lines while downloading."""
     tools = Path(base) / "tools"
     tools.mkdir(parents=True, exist_ok=True)
     zpath = tools / "platform-tools.zip"
-    fetch(url or platform_tools_url(), zpath)
+    if log is None:
+        fetch(url or platform_tools_url(), zpath)
+    else:
+        fetch(url or platform_tools_url(), zpath, progress_logger(log))
+        log("Unpacking...")
     try:
         with zipfile.ZipFile(zpath) as z:
             root = tools.resolve()

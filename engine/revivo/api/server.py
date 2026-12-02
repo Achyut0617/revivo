@@ -66,8 +66,8 @@ def _err(code: int, msg: str) -> JSONResponse:
 
 def create_app(adb_provider: Callable[[], object | None], rb: Rulebook, base_dir: Path, token: str,
                adb_finder: Callable[[], str | None] | None = None,
-               adb_downloader: Callable[[], str] | None = None) -> FastAPI:
-    """`adb_finder` says where ADB is (None = not installed); `adb_downloader` fetches it.
+               adb_downloader: Callable[..., str] | None = None) -> FastAPI:
+    """`adb_finder` says where ADB is (None = not installed); `adb_downloader(log)` fetches it.
     Both default to "ADB is there" / "can't download" so tests and old callers keep working."""
     base_dir = Path(base_dir)
     find = adb_finder or (lambda: "adb")
@@ -165,7 +165,7 @@ def create_app(adb_provider: Callable[[], object | None], rb: Rulebook, base_dir
 
         def go(log):
             log("Downloading Android platform-tools from Google...")
-            path = adb_downloader()
+            path = adb_downloader(log)
             log(f"ADB ready: {path}")
             return [StepResult("Download platform-tools", "ok", path)]
 
@@ -378,5 +378,5 @@ def serve(base_dir: Path, port: int = 8765, parent_pid: int | None = None) -> No
     print(f"Revivo API on http://127.0.0.1:{port}  (token in {f})")
     app = create_app(provider, rb, base_dir, token,
                      adb_finder=lambda: find_adb(base_dir),
-                     adb_downloader=lambda: download_platform_tools(base_dir))
+                     adb_downloader=lambda log: download_platform_tools(base_dir, log=log))
     uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")
