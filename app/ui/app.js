@@ -2,7 +2,7 @@
 // engine's port or token. All text from the engine is inserted with textContent (no innerHTML).
 
 import {
-  KIND_LABEL, buildFixBody, cleanPaths, cleanTotal, fixConfirmText, fixSummary, phoneLine, phoneState, reportRows, scoreClass, versionText, reportLabel, newestFirst,
+  KIND_LABEL, buildFixBody, cleanPaths, cleanTotal, fixConfirmText, fixSummary, phoneLine, phoneState, reportRows, scoreClass, versionText, reportLabel, newestFirst, scoreChange,
   sizeText, sortFindings, stepSummary, topApps, topSuggestions, verb,
 } from "./logic.js";
 
@@ -171,10 +171,12 @@ function adviceCard(advice, err) {
   return card;
 }
 
-export function renderCheck(r, advice, adviceErr, saved, text) {
+export function renderCheck(r, advice, adviceErr, saved, text, previous) {
   const cls = scoreClass(r.score);
+  const change = scoreChange(r.score, previous);
   const head = el("section", { class: "card grid" },
-    el("div", { class: "score" }, el("div", { class: `n ${cls}` }, r.score ?? "?"), el("div", { class: "muted" }, "score / 100")),
+    el("div", { class: "score" }, el("div", { class: `n ${cls}` }, r.score ?? "?"), el("div", { class: "muted" }, "score / 100"),
+      change ? el("div", { class: `change ${change.cls}` }, change.text) : null),
     el("div", {},
       el("h2", {}, phoneLine(r.device)),
       r.device && r.device.brand_status ? el("p", { class: "muted" }, `Support: ${r.device.brand_status}`) : null,
@@ -202,7 +204,7 @@ async function doCheck() {
     const res = await invoke("checkup"); // one read of the phone gives CHECK and Advice
     const r = res.report;
     $("phone").textContent = phoneLine(r.device) || $("phone").textContent;
-    renderCheck(r, res.advice, res.advice ? null : "Advice unavailable for this check.", res.saved, res.text);
+    renderCheck(r, res.advice, res.advice ? null : "Advice unavailable for this check.", res.saved, res.text, res.previous);
     invoke("data_folder").then((dir) => {
       const n = document.getElementById("saved-note");
       if (dir && n) n.textContent = `Report saved: ${dir}/reports/${res.saved}`;

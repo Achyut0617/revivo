@@ -94,3 +94,6 @@ dialog .primary.danger { background: var(--bad); border-color: var(--bad); color
 .reports li { padding: 4px 0; }
 pre.report { max-height: none; white-space: pre-wrap; }
 .saved-row { display: flex; align-items: center; gap: 12px; justify-content: space-between; }
+.score .change { margin-top: 6px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.score .change.good { color: var(--good); }
+.score .change.bad { color: var(--bad); }

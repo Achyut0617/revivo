@@ -173,3 +173,13 @@ export function reportLabel(name) {
 
 /** Report names newest first (their names start with the date and time). */
 export const newestFirst = (names) => [...names].sort().reverse();
+
+/** "+11 since 29 Nov" (good), "-4 since 29 Nov" (bad), "same as 29 Nov"; null without a previous CHECK. */
+export function scoreChange(score, previous) {
+  if (!previous || typeof score !== "number" || typeof previous.score !== "number") return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(previous.at || "");
+  const when = m ? `${+m[3]} ${MONTHS[+m[2] - 1] || m[2]}` : "last time";
+  const d = score - previous.score;
+  if (d === 0) return { text: `same as ${when}`, cls: "" };
+  return { text: `${d > 0 ? "+" : "−"}${Math.abs(d)} since ${when}`, cls: d > 0 ? "good" : "bad" };
+}

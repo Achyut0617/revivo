@@ -134,6 +134,17 @@ pub struct Checkup {
     /// The saved report's text (for copying).
     #[serde(default)]
     pub text: String,
+    /// This phone's previous CHECK, if any (engines before 1.0.0 don't send it).
+    #[serde(default)]
+    pub previous: Option<PreviousCheck>,
+}
+
+/// Score and time of a phone's previous CHECK.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PreviousCheck {
+    pub score: i64,
+    /// ISO date and time, e.g. `2026-11-29T18:02:11`
+    pub at: String,
 }
 
 /// Body of `POST /advice/feedback`.
@@ -235,6 +246,12 @@ mod tests {
         assert_eq!(c.text, "Score: 99/100");
         let bare: Checkup = serde_json::from_str(r#"{"report": {}, "advice": null, "saved": "x.txt"}"#).unwrap();
         assert!(bare.advice.is_none());
+        assert!(bare.previous.is_none());
+        let again: Checkup = serde_json::from_str(
+            r#"{"report": {}, "saved": "x.txt", "previous": {"score": 71, "at": "2026-11-29T18:02:11"}}"#,
+        )
+        .unwrap();
+        assert_eq!(again.previous.unwrap().score, 71);
     }
 
     #[test]
