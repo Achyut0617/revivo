@@ -15,3 +15,26 @@ def test_report_name_is_guarded(setup):
         assert client.get(f"/reports/{bad}", headers=H).status_code in (400, 404), bad
     assert client.get("/reports/none-check.txt", headers=H).status_code == 404
     assert client.get("/reports/none-check.txt").status_code == 401
+
+
+def test_checkup_reports_change_since_last_check(setup):
+    client, _, _ = setup
+    first = client.post("/checkup", headers=H).json()
+    assert first["previous"] is None
+    second = client.post("/checkup", headers=H).json()
+    assert second["previous"]["score"] == first["report"]["score"]
+    assert len(second["previous"]["at"]) == 19  # 2026-12-02T10:15:00
+    assert "(+0 since " in second["text"]
+
+
+def test_previous_check_survives_an_engine_restart(tmp_path):
+    from fastapi.testclient import TestClient
+
+    from revivo.api.server import create_app
+    from tests.test_api import RB, TOKEN, phone
+
+    def client():
+        return TestClient(create_app(lambda: phone(), RB, tmp_path, TOKEN), base_url="http://127.0.0.1:8765")
+
+    score = client().post("/checkup", headers=H).json()["report"]["score"]
+    assert client().post("/checkup", headers=H).json()["previous"]["score"] == score

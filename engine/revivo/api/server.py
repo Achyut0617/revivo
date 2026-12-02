@@ -13,6 +13,7 @@ import threading
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
+from datetime import datetime
 from pathlib import Path
 from typing import Callable
 
@@ -124,16 +125,20 @@ def create_app(adb_provider: Callable[[], object | None], rb: Rulebook, base_dir
     def key_of(d: dict) -> str:
         return device_key(d.get("brand_id", ""), d.get("model", ""))
 
-    def checked(adb) -> tuple[dict, str]:
-        """CHECK, then settle any pending FIX outcome so the advisor learns from it."""
+    def checked(adb) -> tuple[dict, str, dict | None]:
+        """CHECK, then settle any pending FIX outcome so the advisor learns from it.
+        Also returns this phone's previous CHECK ({score, at}) if there was one."""
         r = run_checks(adb, rb)
         k = key_of(r["device"])
         with ai_lock:
             prof = store.load(k)
-            if record_outcome(prof, r) is not None:
-                store.save(k, prof)
+            record_outcome(prof, r)
+            prev = prof.get("last_check") if isinstance(prof.get("last_check"), dict) else None
+            if r.get("score") is not None:
+                prof["last_check"] = {"score": r["score"], "at": datetime.now().isoformat(timespec="seconds")}
+            store.save(k, prof)
             last_reports[k] = r
-        return r, k
+        return r, k, prev
 
     @app.get("/version")
     def version():
@@ -181,10 +186,13 @@ def create_app(adb_provider: Callable[[], object | None], rb: Rulebook, base_dir
         if adb is None:
             return _err(409, NO_PHONE)
         try:
-            r, k = checked(adb)
+            r, k, prev = checked(adb)
         except RuntimeError as e:
             return _err(409, str(e))
         text = format_report(r)
+        if prev and r.get("score") is not None:
+            text = text.replace(f"Score: {r['score']}/100",
+                                f"Score: {r['score']}/100 ({r['score'] - prev['score']:+d} since {prev['at'][:10]})", 1)
         try:  # advice is extra; it must never break CHECK
             adv = full_advice(r, k)
             text += "\n\n" + format_advice(adv)
@@ -192,7 +200,7 @@ def create_app(adb_provider: Callable[[], object | None], rb: Rulebook, base_dir
             adv = None
             text += f"\n\nAdvice unavailable: {e}"
         saved = save_report(text, base_dir / "reports", "check")
-        return {"report": r, "advice": adv, "saved": saved.name, "text": text}
+        return {"report": r, "advice": adv, "saved": saved.name, "text": text, "previous": prev}
 
     @app.post("/check")
     def check():
@@ -210,7 +218,7 @@ def create_app(adb_provider: Callable[[], object | None], rb: Rulebook, base_dir
         if adb is None:
             return _err(409, NO_PHONE)
         try:
-            r, k = checked(adb)
+            r, k, _ = checked(adb)
         except RuntimeError as e:
             return _err(409, str(e))
         return full_advice(r, k)
