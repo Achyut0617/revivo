@@ -1,4 +1,4 @@
-# Revivo — Status (2026-12-02)
+# Revivo — Status (2026-12-02, evening)
 
 ## Achieved
 ### v1 (tested on one Redmi Note 11T 5G, HyperOS 1.0.1.0.TGBINXM)
@@ -57,10 +57,24 @@
 | Checked | Built the .deb and .AppImage here; installed the .deb and launched it from `/` with an empty home: bundled engine found, data in `~/.local/share/revivo`, engine stopped on exit. Frozen engine smoke-tested on its own |
 | Quality | 272 Python tests (4 need Tk, run in CI), 44 Rust tests, 13 UI tests |
 
+### v1.0.0 polish (same day)
+| Area | Result |
+|---|---|
+| CHECK | Remembers each phone's last score: "+28 since 2 Dec" on screen and in the report |
+| Reports | Reports screen (newest first, readable dates), Copy report; FIX, UNDO and DEEP CLEAN from the desktop app now save reports too (they didn't) |
+| Safety | Window can't close while FIX / UNDO / clean is changing the phone |
+| Usability | All / None on lists; Alt+C/F/U/D/R; version in the footer with a mismatch warning; ADB download progress |
+| Classic window | 👍 / 👎 advice feedback (**Rate advice**) |
+| Fixes | "1 app" not "1 apps"; Rate-advice button cut off in the first layout (seen in the real window, moved) |
+| Developer | `engine/tools/fake_phone/adb` (stateful pretend Redmi, `FAKE_PHONE_DELAY`), end-to-end CHECK → FIX → CHECK → UNDO test through the real `Adb` class, CI job that freezes and starts the bundled engine |
+| Community | CHANGELOG; GitHub issue forms for phone reports and bugs |
+| Checked | Every desktop change clicked through in the real app (Xvfb + openbox) against the fake phone: CHECK 21 → FIX → CHECK 49 "+28", close blocked mid-FIX then allowed, None → "0 apps", Alt+R, copy reached the X clipboard. Classic window run with Tk: CHECK, Rate advice, 👎 saved |
+| Quality | 286 Python tests (all run here, Tk included), 46 Rust tests, 21 UI tests |
+
 ## Not achieved / limits
 | Item | Why |
 |---|---|
-| Desktop app with a real phone | Left to the owner to try on his Redmi; every flow is covered by tests with recorded phone data |
+| Desktop app with a real phone | Left to the owner to try on his Redmi; every flow was run against the fake phone built from that Redmi's data |
 | Windows / macOS installers run by hand | Built by the Release workflow; only the Linux installers were built and run here |
 | Code signing, auto-update | Needs paid certificates; Windows shows "unknown publisher", macOS needs right-click → Open the first time |
 | Other 11 brands on real phones | Only one test phone; lists are community (UAD-ng) until verified |

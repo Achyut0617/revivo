@@ -35,6 +35,9 @@ Everything is inside the installer. Python isn't needed.
 | **FIX** | A checklist of apps to remove and speed-ups to apply. Recommended items are already ticked. Nothing changes until you confirm. Every change is backed up first. |
 | **UNDO** | Puts back every app and setting FIX changed. |
 | **DEEP CLEAN** | Finds caches, thumbnails, logs and leftovers, shows their sizes and deletes only what you keep ticked. It never touches photos, videos, WhatsApp media, Download, Documents or Music. These deletions can't be undone. |
+| Reports | Every CHECK, FIX, UNDO and DEEP CLEAN is saved. Read them here and **Copy report** to share one. |
+
+Shortcuts: **Alt+C** CHECK, **Alt+F** FIX, **Alt+U** UNDO, **Alt+D** DEEP CLEAN, **Alt+R** Reports.
 
 **Safety rules built in:**
 - Only the main user is changed. Work profiles and second spaces are left alone.
@@ -52,7 +55,8 @@ Everything is inside the installer. Python isn't needed.
 ## Advice that learns (stays on your computer)
 
 After each CHECK the advisor ranks fixes for the problems it found, each with a one-line reason. After a FIX,
-the next CHECK measures what actually helped, and 👍 / 👎 on a suggestion tells it what you found useful.
+the next CHECK measures what actually helped (and shows your score change, e.g. "+28 since 2 Dec"), and
+👍 / 👎 on a suggestion tells it what you found useful.
 It only suggests actions from Revivo's own catalog. It runs offline and stores no phone serial number.
 
 ## Where your data is
@@ -64,6 +68,9 @@ Reports, backups (for UNDO), ADB and the advisor's notes are kept in:
 - Linux: `~/.local/share/revivo`
 
 Delete `.revivo/ai/` in that folder to reset what the advisor learned.
+
+Found a problem, or tried Revivo on a phone that isn't Xiaomi? Please
+[open an issue](https://github.com/Achyut0617/revivo/issues/new/choose) and pick **Phone report**.
 
 ## Project layout
 
