@@ -19,6 +19,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from revivo import __version__
 from revivo.engine.ai.advisor import advise
 from revivo.engine.ai.learn import record_feedback, record_outcome, set_pending
 from revivo.engine.ai.store import ProfileStore, device_key
@@ -131,6 +132,10 @@ def create_app(adb_provider: Callable[[], object | None], rb: Rulebook, base_dir
                 store.save(k, prof)
             last_reports[k] = r
         return r, k
+
+    @app.get("/version")
+    def version():
+        return {"engine": __version__}
 
     @app.get("/devices")
     def devices():
