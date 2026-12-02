@@ -7,7 +7,7 @@ from dataclasses import fields
 from tkinter import messagebox, scrolledtext
 
 from revivo.engine.ai.advisor import advise
-from revivo.engine.ai.loop import remember_fix, settle
+from revivo.engine.ai.loop import give_feedback, remember_fix, settle
 from revivo.engine.ai.store import ProfileStore
 from revivo.engine.adb import Adb, device_status, download_platform_tools, find_adb
 from revivo.engine.checks import run_checks
@@ -87,6 +87,9 @@ class App:
         ]
         for b in self.btns:
             b.pack(side="left", padx=6, pady=6)
+        self.advice: dict | None = None
+        self.rate_btn = tk.Button(top, text="👍 Rate advice", command=self.ask_feedback, state="disabled")
+        self.rate_btn.pack(side="right", padx=6)  # top row: the big-button row has no room left
 
         self.out = scrolledtext.ScrolledText(root, font=("Consolas", 10), state="disabled")
         self.out.pack(fill="both", expand=True, padx=10, pady=(0, 10))
@@ -173,13 +176,44 @@ class App:
         phone = device_lines(self.report)[0]
         self.root.after(0, lambda: self.status.configure(text="● " + phone, fg="#1a7f37"))
         text = format_report(self.report)
+        self.advice = None
         try:  # advice is extra; it must never break CHECK
             prof = settle(self.store, self.report)
-            text += "\n\n" + format_advice(advise(self.report, self.rb, self.selection, prof).to_dict())
+            self.advice = advise(self.report, self.rb, self.selection, prof).to_dict()
+            text += "\n\n" + format_advice(self.advice)
         except Exception as e:
             text += f"\n\nAdvice unavailable: {e}"
+        has = bool(self.advice and self.advice.get("suggestions"))
+        self.root.after(0, lambda: self.rate_btn.configure(state="normal" if has else "disabled"))
         path = save_report(text, self.base / "reports", "check")
         self.log("\n" + text + f"\n\nSaved: {path}")
+
+    def ask_feedback(self):
+        """👍 / 👎 per suggestion, like the desktop app; the advisor learns from it for this phone."""
+        if not self.report or not self.advice:
+            return
+        win = tk.Toplevel(self.root)
+        win.title("Was this advice useful?")
+        win.geometry("620x380")
+        tk.Label(win, text="Tell the advisor which suggestions help. It ranks them for this phone next time.",
+                 wraplength=580, justify="left").pack(anchor="w", padx=10, pady=8)
+        rows = scroll_list(win)
+        for s in self.advice.get("suggestions", [])[:6]:
+            row = tk.Frame(rows)
+            row.pack(fill="x", pady=2)
+            tk.Label(row, text=s["title"], anchor="w", width=46).pack(side="left")
+            note = tk.Label(row, text="", fg="#1a7f37", width=10)
+
+            def send(accepted, action=s["action"], note=note, row=row):
+                give_feedback(self.store, self.report, action, accepted)
+                note.configure(text="thanks ✓")
+                for w in row.winfo_children():
+                    if isinstance(w, tk.Button):
+                        w.configure(state="disabled")
+
+            tk.Button(row, text="👍", command=lambda f=send: f(True)).pack(side="left")
+            tk.Button(row, text="👎", command=lambda f=send: f(False)).pack(side="left", padx=4)
+            note.pack(side="left")
 
     def blocked_hint(self) -> str:
         brand = self.rb.brands.get((self.report or {}).get("device", {}).get("brand_id", ""))

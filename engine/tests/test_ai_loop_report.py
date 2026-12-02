@@ -49,3 +49,15 @@ def test_format_advice_limits_rows():
     text = format_advice({"findings": [{"severity": "low", "title": "t", "evidence": "e"}],
                           "suggestions": sugg, "hints": []}, limit=3)
     assert "3. w2." in text and "4. " not in text
+
+
+def test_give_feedback_moves_the_ranking_for_this_phone(tmp_path):
+    from revivo.engine.ai.loop import give_feedback, key_for
+    from revivo.engine.ai.store import ProfileStore
+    store = ProfileStore(tmp_path)
+    report = {"device": {"brand_id": "xiaomi", "model": "21091116AI"}}
+    give_feedback(store, report, "recompile", False)
+    give_feedback(store, report, "anim_half", True)
+    acts = store.load(key_for(report))["actions"]
+    assert acts["anim_half"]["alpha"] > acts["recompile"]["alpha"]
+    assert acts["recompile"]["beta"] > acts["anim_half"]["beta"]

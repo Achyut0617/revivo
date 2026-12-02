@@ -1,7 +1,7 @@
-"""Learning loop helpers shared by the GUI: settle after CHECK, remember after FIX."""
+"""Learning loop helpers shared by the GUI: settle after CHECK, remember after FIX, feedback."""
 from __future__ import annotations
 
-from .learn import record_outcome, set_pending
+from .learn import record_feedback, record_outcome, set_pending
 from .store import ProfileStore, device_key
 
 
@@ -29,3 +29,11 @@ def remember_fix(store: ProfileStore, before_report: dict | None, plan, results)
     set_pending(prof, before_report, applied)
     store.save(k, prof)
     return True
+
+
+def give_feedback(store: ProfileStore, report: dict, action: str, accepted: bool) -> None:
+    """👍 / 👎 on a suggestion: this phone's advisor ranks that action higher or lower next time."""
+    k = key_for(report)
+    prof = store.load(k)
+    record_feedback(prof, action, accepted)
+    store.save(k, prof)

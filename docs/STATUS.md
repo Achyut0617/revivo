@@ -72,4 +72,3 @@
 | Benchmark vs other tools, before/after speed numbers | Not done |
 | AI learning on a real phone | Learning loop tested with fake ADB only; needs a few real FIX → CHECK cycles |
 | Learning across phones | By design each phone learns alone; nothing is shared |
-| Advice feedback in the classic window | 👍/👎 is in the desktop app only; the Tkinter window has none |
