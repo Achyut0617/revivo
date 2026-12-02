@@ -452,7 +452,7 @@ async function doReports() {
         names.length
           ? el("ul", { class: "plain reports" },
               names.map((n) => el("li", {}, el("button", { class: "link", onclick: () => openReport(n) }, reportLabel(n)))))
-          : el("p", { class: "muted" }, "No reports yet. Every CHECK, FIX and DEEP CLEAN saves one.")),
+          : el("p", { class: "muted" }, "No reports yet. Every CHECK, FIX, UNDO and DEEP CLEAN saves one.")),
     );
   } catch (err) {
     show(errorCard("Reports", err));

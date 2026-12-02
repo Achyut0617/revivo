@@ -38,3 +38,17 @@ def test_previous_check_survives_an_engine_restart(tmp_path):
 
     score = client().post("/checkup", headers=H).json()["report"]["score"]
     assert client().post("/checkup", headers=H).json()["previous"]["score"] == score
+
+
+def test_fix_undo_and_clean_save_reports(setup):
+    from tests.test_api import wait
+    client, _, base = setup
+    plan = client.get("/plan", headers=H).json()
+    body = {"remove": [plan["ticked"][0]["package"]], "restrict": [], "actions": []}
+    j = wait(client, client.post("/fix", json=body, headers=H).json()["job"])
+    assert j["status"] == "done" and j["log"][-1].startswith("Report saved: ")
+    wait(client, client.post("/undo", headers=H).json()["job"])
+    names = client.get("/reports", headers=H).json()
+    assert any(n.endswith("-fix.txt") for n in names) and any(n.endswith("-undo.txt") for n in names)
+    fix = next(n for n in names if n.endswith("-fix.txt"))
+    assert "Summary: 1 ok" in client.get(f"/reports/{fix}", headers=H).json()["text"]

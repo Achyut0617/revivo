@@ -29,7 +29,7 @@ from revivo.engine.checks import run_checks
 from revivo.engine.deepclean import CleanItem, clean, is_allowed_path, removed_packages, scan
 from revivo.engine.detect import DeviceInfo, detect
 from revivo.engine.fixes import BLOCKED_HINT, DEFAULT_ACTIONS, FixPlan, StepResult, run_fixes, undo_all
-from revivo.engine.report import format_advice, format_report, save_report
+from revivo.engine.report import format_advice, format_report, format_steps, save_report
 from revivo.engine.rulebook import Rulebook
 from revivo.engine.selection import select_packages
 
@@ -88,7 +88,8 @@ def create_app(adb_provider: Callable[[], object | None], rb: Rulebook, base_dir
             return _err(401, "Missing or wrong X-Revivo-Token")
         return await call_next(request)
 
-    def submit(fn) -> dict:
+    def submit(fn, report_kind: str | None = None) -> dict:
+        """Run `fn(log)` on the worker. With `report_kind`, its steps are saved to reports/ too."""
         jid = uuid.uuid4().hex[:12]
         job = {"status": "running", "log": [], "results": None}
         with lock:
@@ -97,6 +98,12 @@ def create_app(adb_provider: Callable[[], object | None], rb: Rulebook, base_dir
         def run():
             try:
                 res = fn(job["log"].append)
+                if report_kind:
+                    try:  # a report that can't be written must not turn a done job into an error
+                        saved = save_report(format_steps(res), base_dir / "reports", report_kind)
+                        job["log"].append(f"Report saved: {saved.name}")
+                    except OSError as e:
+                        job["log"].append(f"Report not saved: {e}")
                 job["results"] = [asdict(r) for r in res]
                 job["status"] = "done"
             except Exception as e:  # reported through the job, never crashes the server
@@ -279,14 +286,14 @@ def create_app(adb_provider: Callable[[], object | None], rb: Rulebook, base_dir
                     store.save(k, prof)
             return results
 
-        return submit(go)
+        return submit(go, "fix")
 
     @app.post("/undo")
     def undo():
         adb = adb_provider()
         if adb is None:
             return _err(409, NO_PHONE)
-        return submit(lambda log: undo_all(adb, rb, backups, log))
+        return submit(lambda log: undo_all(adb, rb, backups, log), "undo")
 
     def brand_of(adb):
         return rb.brands.get(detect(adb, rb).brand_id)
@@ -310,7 +317,7 @@ def create_app(adb_provider: Callable[[], object | None], rb: Rulebook, base_dir
         if bad:
             return _err(400, "Not allowed to delete: " + ", ".join(bad))
         items = [CleanItem(p, 0, "") for p in body.paths]
-        return submit(lambda log: clean(adb, items, removed, brand_paths, log))
+        return submit(lambda log: clean(adb, items, removed, brand_paths, log), "deepclean")
 
     @app.get("/jobs/{jid}")
     def job(jid: str):
