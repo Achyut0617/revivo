@@ -7,6 +7,7 @@ cannot read responses from other origins.
 from __future__ import annotations
 
 import os
+import re
 import secrets
 import threading
 import uuid
@@ -32,6 +33,7 @@ from revivo.engine.rulebook import Rulebook
 from revivo.engine.selection import select_packages
 
 ALLOWED_HOSTS = {"127.0.0.1", "localhost"}
+REPORT_NAME = re.compile(r"[A-Za-z0-9_-]+\.txt")
 NO_PHONE = "No phone found. Connect USB and turn on USB debugging."
 NO_ADB = "ADB is not installed yet. Click Get ADB to download Google's platform-tools (~7 MB)."
 
@@ -313,6 +315,16 @@ def create_app(adb_provider: Callable[[], object | None], rb: Rulebook, base_dir
     def reports():
         d = base_dir / "reports"
         return sorted(p.name for p in d.glob("*.txt")) if d.exists() else []
+
+    @app.get("/reports/{name}")
+    def report_text(name: str):
+        """The text of one saved report. Only plain `*.txt` names inside reports/ are served."""
+        if not REPORT_NAME.fullmatch(name):
+            return _err(400, "Bad report name")
+        f = base_dir / "reports" / name
+        if not f.is_file():
+            return _err(404, "No such report")
+        return {"name": name, "text": f.read_text(encoding="utf-8", errors="replace")}
 
     return app
 
