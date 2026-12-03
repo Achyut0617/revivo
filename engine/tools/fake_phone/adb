@@ -8,6 +8,11 @@ changes in a small JSON file (FAKE_PHONE_STATE, default <tmp>/revivo-fake-phone.
 really removes apps and slows nothing, UNDO brings them back, and the next CHECK scores higher.
 Delete that file to start over. Set FAKE_PHONE_DELAY=0.5 to make each command take that many
 seconds (to watch long jobs). Linux and macOS only (it is a Python script named `adb`).
+
+More phones: FAKE_PHONE_DEVICES="FAKE11T5G:device,SECOND:unauthorized" lists extra USB devices
+(states: device, unauthorized, offline); all of them answer like the same Redmi. Wireless
+debugging works too: `adb pair HOST:PORT 123456` (the code is always 123456), then
+`adb connect HOST:PORT` adds that address as a device.
 """
 import json
 import os
@@ -104,11 +109,43 @@ def shell(cmd: str, s: dict) -> tuple[str, int]:
     return "", 0  # fstrim, compile, appops and anything else: quietly "works"
 
 
+PAIR_CODE = "123456"
+
+
+def usb_devices() -> list[tuple[str, str]]:
+    spec = os.environ.get("FAKE_PHONE_DEVICES") or f"{SERIAL}:device"
+    return [tuple(x.rsplit(":", 1)) for x in spec.split(",") if ":" in x]
+
+
 def main(argv: list[str]) -> int:
-    if argv[:2] == ["-s", SERIAL]:
+    if argv[:1] == ["-s"] and len(argv) > 1:
         argv = argv[2:]
     if argv == ["devices"]:
-        print(f"List of devices attached\n{SERIAL}\tdevice")
+        s = load()
+        rows = usb_devices() + [(a, "device") for a in s.get("wireless", [])]
+        print("List of devices attached\n" + "\n".join(f"{n}\t{st}" for n, st in rows))
+        return 0
+    if argv[:1] == ["pair"] and len(argv) == 3:
+        s = load()
+        if argv[2] != PAIR_CODE:
+            print("Failed: Wrong password or connection was dropped.")
+            return 1
+        s.setdefault("paired", []).append(argv[1].rsplit(":", 1)[0])
+        save(s)
+        print(f"Successfully paired to {argv[1]} [guid=adb-FAKE]")
+        return 0
+    if argv[:1] == ["connect"] and len(argv) == 2:
+        s = load()
+        host = argv[1].rsplit(":", 1)[0]
+        if host not in s.get("paired", []):
+            print(f"failed to connect to {argv[1]}")  # real adb also exits 0 here
+            return 0
+        if argv[1] in s.setdefault("wireless", []):
+            print(f"already connected to {argv[1]}")
+        else:
+            s["wireless"].append(argv[1])
+            print(f"connected to {argv[1]}")
+        save(s)
         return 0
     if argv[:1] == ["shell"]:
         time.sleep(float(os.environ.get("FAKE_PHONE_DELAY") or 0))
