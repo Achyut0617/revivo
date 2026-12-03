@@ -91,6 +91,7 @@ where
         *busy = true;
     }
     let c = client(state);
+    let window_app = app.clone(); // `app` moves into the worker below
     let out = match c {
         Ok(c) => tauri::async_runtime::spawn_blocking(move || {
             let job = start(&c).map_err(|e| e.to_string())?;
@@ -114,6 +115,12 @@ where
         Err(e) => Err(e),
     };
     *state.busy.lock().unwrap() = false;
+    // A FIX or DEEP CLEAN can take minutes: if the user switched away, flash the taskbar entry.
+    if let Some(w) = window_app.get_webview_window("main") {
+        if !w.is_focused().unwrap_or(true) {
+            let _ = w.request_user_attention(Some(tauri::UserAttentionType::Informational));
+        }
+    }
     out
 }
 
