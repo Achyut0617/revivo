@@ -66,9 +66,11 @@ def _err(code: int, msg: str) -> JSONResponse:
 
 def create_app(adb_provider: Callable[[], object | None], rb: Rulebook, base_dir: Path, token: str,
                adb_finder: Callable[[], str | None] | None = None,
-               adb_downloader: Callable[..., str] | None = None) -> FastAPI:
+               adb_downloader: Callable[..., str] | None = None,
+               phones=None) -> FastAPI:
     """`adb_finder` says where ADB is (None = not installed); `adb_downloader(log)` fetches it.
-    Both default to "ADB is there" / "can't download" so tests and old callers keep working."""
+    Both default to "ADB is there" / "can't download" so tests and old callers keep working.
+    `phones` (a revivo.engine.phones.Phones) gives /devices the real connection status."""
     base_dir = Path(base_dir)
     find = adb_finder or (lambda: "adb")
     backups = base_dir / "backups"
@@ -155,6 +157,8 @@ def create_app(adb_provider: Callable[[], object | None], rb: Rulebook, base_dir
     def devices():
         if not find():
             return {"serial": None, "message": NO_ADB, "adb": False}
+        if phones is not None:
+            return {**phones.status(), "adb": True}
         adb = adb_provider()
         if adb is None:
             return {"serial": None, "message": NO_PHONE, "adb": True}
@@ -358,7 +362,8 @@ def write_token(base_dir: Path) -> tuple[str, Path]:
 def serve(base_dir: Path, port: int = 8765, parent_pid: int | None = None) -> None:
     import uvicorn
 
-    from revivo.engine.adb import Adb, device_status, download_platform_tools, find_adb
+    from revivo.engine.adb import download_platform_tools, find_adb
+    from revivo.engine.phones import Phones
     from revivo.engine.rulebook import load_rulebook
 
     import sys
@@ -370,12 +375,7 @@ def serve(base_dir: Path, port: int = 8765, parent_pid: int | None = None) -> No
     base_dir.mkdir(parents=True, exist_ok=True)
     rb = load_rulebook()
 
-    def provider():
-        path = find_adb(base_dir)
-        if not path:
-            return None
-        serial, _ = device_status(Adb(path).devices())
-        return Adb(path, serial) if serial else None
+    phones = Phones(lambda: find_adb(base_dir))
 
     if parent_pid:
         from revivo.api.watchdog import watch_parent
@@ -383,7 +383,7 @@ def serve(base_dir: Path, port: int = 8765, parent_pid: int | None = None) -> No
 
     token, f = write_token(base_dir)
     print(f"Revivo API on http://127.0.0.1:{port}  (token in {f})")
-    app = create_app(provider, rb, base_dir, token,
+    app = create_app(phones.adb, rb, base_dir, token, phones=phones,
                      adb_finder=lambda: find_adb(base_dir),
                      adb_downloader=lambda log: download_platform_tools(base_dir, log=log))
     uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")
