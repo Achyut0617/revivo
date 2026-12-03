@@ -2,7 +2,7 @@
 // engine's port or token. All text from the engine is inserted with textContent (no innerHTML).
 
 import {
-  KIND_LABEL, buildFixBody, cleanPaths, cleanTotal, fixConfirmText, fixSummary, phoneLine, phoneState, reportRows, scoreClass, versionText, reportLabel, newestFirst, scoreChange, plural, shortcutFor,
+  KIND_LABEL, buildFixBody, cleanPaths, cleanTotal, fixConfirmText, fixSummary, phoneLine, phoneState, reportRows, scoreClass, versionText, reportLabel, newestFirst, scoreChange, plural, shortcutFor, wifiInputError,
   sizeText, sortFindings, stepSummary, topApps, topSuggestions, verb,
 } from "./logic.js";
 
@@ -484,6 +484,51 @@ async function doPick() {
   refreshPhone();
 }
 
+// ---- Wi-Fi debugging ---------------------------------------------------------------------------
+
+function wifiSay(text, cls = "") {
+  $("wifi-status").textContent = text;
+  $("wifi-status").className = `wifi-status ${cls}`;
+}
+
+async function wifiPair() {
+  const address = $("wifi-pair-addr").value.trim();
+  const code = $("wifi-code").value.trim();
+  const bad = wifiInputError(address, code);
+  if (bad) return wifiSay(bad, "bad");
+  wifiSay("Pairing…");
+  try {
+    await invoke("wireless_pair", { address, code });
+    wifiSay("Paired ✓ Now step 2.", "good");
+    // the connect port differs from the pairing port, but the IP is the same
+    if (!$("wifi-addr").value) $("wifi-addr").value = address.replace(/:\d+$/, ":");
+    $("wifi-addr").focus();
+  } catch (err) {
+    wifiSay(String(err), "bad");
+  }
+}
+
+async function wifiConnect() {
+  const address = $("wifi-addr").value.trim();
+  const bad = wifiInputError(address);
+  if (bad) return wifiSay(bad, "bad");
+  wifiSay("Connecting…");
+  try {
+    const d = await invoke("wireless_connect", { address });
+    wifiSay(`${d.message} ✓`, "good");
+    refreshPhone();
+    setTimeout(() => $("wifi").close(), 900);
+  } catch (err) {
+    wifiSay(String(err), "bad");
+  }
+}
+
+function openWifi() {
+  wifiSay("");
+  $("wifi").showModal();
+  $("wifi-pair-addr").focus();
+}
+
 // ---- ADB setup ----------------------------------------------------------------------------------
 
 async function doGetAdb() {
@@ -504,6 +549,17 @@ $("btn-clean").addEventListener("click", doClean);
 $("btn-adb").addEventListener("click", doGetAdb);
 $("btn-reports").addEventListener("click", doReports);
 $("phone-pick").addEventListener("change", doPick);
+$("btn-wifi").addEventListener("click", openWifi);
+$("wifi-pair").addEventListener("click", wifiPair);
+$("wifi-connect").addEventListener("click", wifiConnect);
+$("wifi-form").addEventListener("submit", (e) => {
+  // Enter in a field "submits" with the first submit button (Close); run that field's step instead.
+  const f = document.activeElement;
+  if (!f || f.tagName !== "INPUT") return;
+  e.preventDefault();
+  if (f === $("wifi-addr")) wifiConnect();
+  else wifiPair();
+});
 $("btn-restart").addEventListener("click", async () => {
   $("btn-restart").hidden = true;
   applyEngine({ ready: false, error: null });
@@ -516,7 +572,7 @@ $("btn-restart").addEventListener("click", async () => {
 
 document.addEventListener("keydown", (e) => {
   const id = shortcutFor(e);
-  if (!id || $("ask").open) return;
+  if (!id || $("ask").open || $("wifi").open) return;
   e.preventDefault();
   const b = $(id);
   if (!b.disabled) b.click();

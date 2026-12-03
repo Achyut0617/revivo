@@ -14,6 +14,7 @@
     <div class="phone-wrap">
       <div id="phone" class="phone" aria-live="polite">Looking for a phone…</div>
       <select id="phone-pick" class="small" hidden aria-label="Phone to work on"></select>
+      <button id="btn-wifi" class="small" title="Connect over Wi-Fi (Android 11+, no cable)">Wi-Fi</button>
       <button id="btn-adb" class="small primary" hidden title="Download Google's Android platform-tools (~7 MB)">Get ADB</button>
     </div>
   </header>
@@ -46,6 +47,32 @@
         <button value="no" id="ask-no">Cancel</button>
         <button value="yes" id="ask-yes" class="primary">OK</button>
       </div>
+    </form>
+  </dialog>
+
+  <dialog id="wifi" aria-labelledby="wifi-title">
+    <form id="wifi-form" method="dialog">
+      <h2 id="wifi-title">Connect over Wi-Fi</h2>
+      <p class="muted">Phone and computer on the same Wi-Fi, Android 11 or newer. On the phone: Developer options →
+        <b>Wireless debugging</b> ON.</p>
+      <ol class="wifi-steps">
+        <li>Tap <b>Pair device with pairing code</b> and type what it shows:
+          <div class="row">
+            <input id="wifi-pair-addr" placeholder="192.168.1.5:37011" autocomplete="off" spellcheck="false" aria-label="Pairing IP address and port">
+            <input id="wifi-code" placeholder="6-digit code" inputmode="numeric" maxlength="6" autocomplete="off" aria-label="Pairing code">
+            <button type="button" id="wifi-pair" class="small">Pair</button>
+          </div>
+          <span class="muted small-note">Only needed once per computer.</span>
+        </li>
+        <li>Then type the <b>IP address &amp; Port</b> shown at the top of the Wireless debugging screen:
+          <div class="row">
+            <input id="wifi-addr" placeholder="192.168.1.5:41235" autocomplete="off" spellcheck="false" aria-label="IP address and port">
+            <button type="button" id="wifi-connect" class="small primary">Connect</button>
+          </div>
+        </li>
+      </ol>
+      <p id="wifi-status" class="wifi-status" aria-live="polite"></p>
+      <div class="buttons"><button value="close">Close</button></div>
     </form>
   </dialog>
 

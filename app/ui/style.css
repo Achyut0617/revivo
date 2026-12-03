@@ -101,3 +101,12 @@ pre.report { max-height: none; white-space: pre-wrap; }
 .card-head h2 { margin: 0 0 6px; }
 .all-none { display: flex; gap: 6px; }
 select.small { font: inherit; font-size: 13px; padding: 3px 6px; border-radius: 6px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
+#wifi { width: min(560px, 92vw); }
+.wifi-steps { padding-left: 20px; margin: 10px 0; }
+.wifi-steps li { margin-bottom: 12px; }
+.wifi-steps .row { display: flex; gap: 8px; margin-top: 6px; }
+.wifi-steps input { font: inherit; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--ink); min-width: 0; flex: 1; }
+.small-note { font-size: 12px; }
+.wifi-status { min-height: 1.2em; margin: 0 0 10px; }
+.wifi-status.good { color: var(--good); }
+.wifi-status.bad { color: var(--bad); }

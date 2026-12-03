@@ -203,3 +203,11 @@ export function shortcutFor(e) {
   const k = (e.code || "").startsWith("Key") ? e.code.slice(3).toLowerCase() : (e.key || "").toLowerCase();
   return SHORTCUTS[k] || null;
 }
+
+/** Checks typed Wi-Fi debugging input before it goes to the engine; returns an error text or "". */
+export function wifiInputError(address, code) {
+  const a = (address || "").trim();
+  if (!/^[A-Za-z0-9][A-Za-z0-9.-]*:\d{1,5}$/.test(a)) return "Type the IP address and port, like 192.168.1.5:37011.";
+  if (code !== undefined && !/^\d{6}$/.test((code || "").trim())) return "The pairing code has 6 digits.";
+  return "";
+}
