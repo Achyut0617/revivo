@@ -56,6 +56,9 @@ pub struct Devices {
 pub struct AttachedDevice {
     pub serial: String,
     pub state: String,
+    /// Model name from `adb devices -l`, when adb reports it.
+    #[serde(default)]
+    pub model: Option<String>,
 }
 
 /// `POST /wireless/pair`
@@ -281,7 +284,7 @@ mod tests {
                 "devices": [{"serial": "A", "state": "device"}, {"serial": "B", "state": "unauthorized"}]}"#,
         )
         .unwrap();
-        assert_eq!(two.devices[1], AttachedDevice { serial: "B".into(), state: "unauthorized".into() });
+        assert_eq!(two.devices[1], AttachedDevice { serial: "B".into(), state: "unauthorized".into(), model: None });
     }
 
     #[test]

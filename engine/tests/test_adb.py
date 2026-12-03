@@ -35,3 +35,17 @@ def test_find_adb_local(tmp_path, monkeypatch):
     exe.parent.mkdir(parents=True)
     exe.write_text("")
     assert find_adb(tmp_path) == str(exe)
+
+
+def test_parse_devices_long():
+    from revivo.engine.adb import parse_devices_long
+    text = ("List of devices attached\n"
+            "FAKE11T5G              device usb:1-1 product:spes model:Redmi_Note_11T device:evergo transport_id:1\n"
+            "192.168.1.5:41235      device product:a model:SM_A525F device:b\n"
+            "LOCKED                 unauthorized usb:1-2 transport_id:3\n"
+            "* daemon started successfully\n")
+    assert parse_devices_long(text) == [
+        {"serial": "FAKE11T5G", "state": "device", "model": "Redmi Note 11T"},
+        {"serial": "192.168.1.5:41235", "state": "device", "model": "SM A525F"},
+        {"serial": "LOCKED", "state": "unauthorized", "model": None},
+    ]

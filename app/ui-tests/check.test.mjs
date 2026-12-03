@@ -84,8 +84,9 @@ test("plural counts read right", () => {
 
 test("phone picker lists only ready phones, and only when there are two or more", () => {
   const two = { serial: null, message: "2 phones connected.", adb: true, devices: [
-    { serial: "A", state: "device" }, { serial: "B", state: "device" }, { serial: "C", state: "unauthorized" }] };
-  assert.deepEqual(phoneState(two).choices, ["A", "B"]);
+    { serial: "A", state: "device", model: "Redmi Note 11T" }, { serial: "B", state: "device" },
+    { serial: "C", state: "unauthorized" }] };
+  assert.deepEqual(phoneState(two).choices, [{ serial: "A", label: "Redmi Note 11T (A)" }, { serial: "B", label: "B" }]);
   assert.equal(phoneState(two).chosen, "");
   assert.equal(phoneState({ ...two, serial: "B" }).chosen, "B");
   const one = { serial: "A", message: "Connected (A)", devices: [{ serial: "A", state: "device" }, { serial: "C", state: "offline" }] };

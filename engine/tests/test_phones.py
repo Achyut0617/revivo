@@ -49,7 +49,7 @@ def test_devices_tells_the_user_to_tap_allow(api):
     mp.setenv("FAKE_PHONE_DEVICES", "FAKE11T5G:unauthorized")
     d = client.get("/devices", headers=H).json()
     assert d["serial"] is None and "Allow USB debugging" in d["message"]
-    assert d["devices"] == [{"serial": "FAKE11T5G", "state": "unauthorized"}]
+    assert d["devices"] == [{"serial": "FAKE11T5G", "state": "unauthorized", "model": None}]
     assert client.post("/checkup", headers=H).status_code == 409
 
 
@@ -105,3 +105,11 @@ def test_without_phones_manager_these_are_unsupported(tmp_path):
     c = TestClient(create_app(lambda: phone(), RB, tmp_path, TOKEN), base_url="http://127.0.0.1:8765")
     for path, body in [("/select", {"serial": "x"}), ("/wireless/pair", {}), ("/wireless/connect", {})]:
         assert c.post(path, json=body, headers=H).status_code == 501
+
+
+@needs_fake
+def test_devices_name_their_model(api):
+    client, mp = api
+    mp.setenv("FAKE_PHONE_DEVICES", "FAKE11T5G:device,OTHER:device,LOCKED:unauthorized")
+    devs = client.get("/devices", headers=H).json()["devices"]
+    assert [d["model"] for d in devs] == ["21091116AI", "21091116AI", None]

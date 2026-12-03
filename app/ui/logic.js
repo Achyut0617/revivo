@@ -149,7 +149,8 @@ export function cleanPaths(items, picked) {
 /** What the header shows for `GET /devices`: text, whether a phone is connected, and whether
  *  ADB still has to be downloaded (older engines send no `adb` field: assume it is there). */
 export function phoneState(d) {
-  const choices = (d.devices || []).filter((x) => x.state === "device").map((x) => x.serial);
+  const choices = (d.devices || []).filter((x) => x.state === "device")
+    .map((x) => ({ serial: x.serial, label: x.model ? `${x.model} (${x.serial})` : x.serial }));
   return {
     text: d.message,
     connected: Boolean(d.serial),

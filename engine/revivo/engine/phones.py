@@ -46,11 +46,12 @@ class Phones:
         return path, (Adb(path).devices() if path else [])
 
     def status(self) -> dict:
-        _, devs = self._list()
+        path = self.find()
+        rows = Adb(path).devices_long() if path else []
+        devs = [(r["serial"], r["state"]) for r in rows]
         with self._lock:
             serial, message = phone_status(devs, self.chosen)
-        return {"serial": serial, "message": message,
-                "devices": [{"serial": s, "state": st} for s, st in devs]}
+        return {"serial": serial, "message": message, "devices": rows}
 
     def adb(self) -> Adb | None:
         path, devs = self._list()

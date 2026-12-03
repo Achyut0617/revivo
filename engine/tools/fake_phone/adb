@@ -120,10 +120,13 @@ def usb_devices() -> list[tuple[str, str]]:
 def main(argv: list[str]) -> int:
     if argv[:1] == ["-s"] and len(argv) > 1:
         argv = argv[2:]
-    if argv == ["devices"]:
+    if argv[:1] == ["devices"] and argv[1:] in ([], ["-l"]):
         s = load()
         rows = usb_devices() + [(a, "device") for a in s.get("wireless", [])]
-        print("List of devices attached\n" + "\n".join(f"{n}\t{st}" for n, st in rows))
+
+        def extra(n, st):  # like real adb: only usable devices name their model
+            return " product:spes model:21091116AI device:evergo" if argv[1:] and st == "device" else ""
+        print("List of devices attached\n" + "\n".join(f"{n}\t{st}{extra(n, st)}" for n, st in rows))
         return 0
     if argv[:1] == ["pair"] and len(argv) == 3:
         s = load()

@@ -45,6 +45,23 @@ class Adb:
     def devices(self) -> list[tuple[str, str]]:
         return parse_devices(_run([self.adb_path, "devices"], 30).out)
 
+    def devices_long(self) -> list[dict]:
+        """`adb devices -l`: [{serial, state, model}] (model is None when adb doesn't say)."""
+        return parse_devices_long(_run([self.adb_path, "devices", "-l"], 30).out)
+
+
+def parse_devices_long(text: str) -> list[dict]:
+    """Rows of `adb devices -l`, e.g. 'FAKE11T5G  device usb:1-1 product:x model:21091116AI device:y'."""
+    out = []
+    for line in text.splitlines():
+        parts = line.split()
+        if len(parts) < 2 or line.startswith(("List of", "*")):
+            continue
+        extra = dict(p.split(":", 1) for p in parts[2:] if ":" in p)
+        model = extra.get("model")
+        out.append({"serial": parts[0], "state": parts[1], "model": model.replace("_", " ") if model else None})
+    return out
+
 
 def parse_devices(text: str) -> list[tuple[str, str]]:
     result = []

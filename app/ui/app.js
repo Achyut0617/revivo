@@ -539,7 +539,7 @@ function renderPicker(p) {
   if (pick.hidden) return;
   pick.replaceChildren(
     ...(p.chosen ? [] : [el("option", { value: "" }, "Pick a phone…")]),
-    ...p.choices.map((s) => el("option", { value: s, selected: s === p.chosen }, s)),
+    ...p.choices.map((c) => el("option", { value: c.serial, selected: c.serial === p.chosen }, c.label)),
   );
 }
 
