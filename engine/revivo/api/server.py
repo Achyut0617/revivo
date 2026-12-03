@@ -34,6 +34,19 @@ from revivo.engine.rulebook import Rulebook
 from revivo.engine.selection import select_packages
 
 ALLOWED_HOSTS = {"127.0.0.1", "localhost"}
+HISTORY_KEEP = 100  # CHECKs remembered per phone
+
+
+def history_point(r: dict, at: str) -> dict:
+    """The few numbers worth charting from one CHECK report (None where unavailable)."""
+    ram_free = None
+    if r.get("ram_total_kb") and r.get("ram_avail_kb") is not None:
+        ram_free = round(100 * r["ram_avail_kb"] / r["ram_total_kb"])
+    return {"at": at, "score": r.get("score"), "storage_pct": r.get("storage_pct"),
+            "ram_free_pct": ram_free, "battery_capacity_pct": r.get("battery_capacity_pct"),
+            "bloat": len(r.get("bloat_present") or [])}
+
+
 REPORT_NAME = re.compile(r"[A-Za-z0-9_-]+\.txt")
 NO_PHONE = "No phone found. Connect USB and turn on USB debugging."
 NO_ADB = "ADB is not installed yet. Click Get ADB to download Google's platform-tools (~7 MB)."
@@ -80,6 +93,7 @@ def create_app(adb_provider: Callable[[], object | None], rb: Rulebook, base_dir
     lock = threading.Lock()
     store = ProfileStore(base_dir)
     last_reports: dict[str, dict] = {}
+    last_phone: dict[str, str | None] = {"key": None}  # phone of the most recent CHECK
     ai_lock = threading.Lock()
 
     @app.middleware("http")
@@ -145,8 +159,12 @@ def create_app(adb_provider: Callable[[], object | None], rb: Rulebook, base_dir
             prev = prof.get("last_check") if isinstance(prof.get("last_check"), dict) else None
             if r.get("score") is not None:
                 prof["last_check"] = {"score": r["score"], "at": datetime.now().isoformat(timespec="seconds")}
+                # "history" is the advisor's FIX log; CHECK numbers live under "checks"
+                pts = prof.get("checks") if isinstance(prof.get("checks"), list) else []
+                prof["checks"] = (pts + [history_point(r, prof["last_check"]["at"])])[-HISTORY_KEEP:]
             store.save(k, prof)
             last_reports[k] = r
+            last_phone["key"] = k
         return r, k, prev
 
     @app.get("/version")
@@ -355,6 +373,17 @@ def create_app(adb_provider: Callable[[], object | None], rb: Rulebook, base_dir
         if j is None:
             return _err(404, "No such job")
         return {"status": j["status"], "log": list(j["log"]), "results": j["results"]}
+
+    @app.get("/history")
+    def history():
+        """Score, storage, free RAM and battery capacity over time, for the phone of the last CHECK."""
+        k = last_phone["key"]
+        if k is None:
+            return {"phone": None, "points": []}
+        with ai_lock:
+            prof = store.load(k)
+        pts = prof.get("checks") if isinstance(prof.get("checks"), list) else []
+        return {"phone": k, "points": pts}
 
     @app.get("/reports")
     def reports():
