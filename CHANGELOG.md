@@ -18,6 +18,17 @@ First ready-to-install release: download, install, plug in the phone, press CHEC
 - The window can't be closed while it is changing the phone
 - The footer shows the version and warns if the app and engine don't match
 
+**Connecting**
+- Wi-Fi: connect without a cable through Android 11+ Wireless debugging (pair once with the 6-digit code)
+- Several phones plugged in? Pick one in the header, listed by model
+- The app now says what's actually wrong (waiting for **Allow**, offline, Linux USB permissions) instead of "No phone found", with matching help on the start screen
+
+**Seeing progress**
+- **History**: the score of every CHECK as a chart, plus storage, free RAM, battery capacity and removable apps over time (Alt+H)
+- FIX, UNDO and DEEP CLEAN show a progress bar and "Step 5 of 20"
+- The taskbar flashes when a long job ends while you're in another app
+- **Open folder** on the Reports screen
+
 **Classic window**
 - 👍 / 👎 on advice (**Rate advice**), like the desktop app
 
@@ -26,7 +37,7 @@ First ready-to-install release: download, install, plug in the phone, press CHEC
 
 **For developers**
 - Simple layout: `app/`, `engine/`, `scripts/`, `docs/`
-- `engine/tools/fake_phone/adb`: try everything without a phone
+- `engine/tools/fake_phone/adb`: try everything without a phone; it can act as several phones and do Wi-Fi pairing
 - CI builds and starts the bundled engine on every push; the Release workflow makes draft releases from `v*` tags
 
 **Also new since 0.1.0** (built after it, first released here)

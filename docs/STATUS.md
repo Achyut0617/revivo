@@ -1,4 +1,4 @@
-# Revivo — Status (2026-12-02, evening)
+# Revivo — Status (2026-12-03)
 
 ## Achieved
 ### v1 (tested on one Redmi Note 11T 5G, HyperOS 1.0.1.0.TGBINXM)
@@ -70,6 +70,19 @@
 | Community | CHANGELOG; GitHub issue forms for phone reports and bugs |
 | Checked | Every desktop change clicked through in the real app (Xvfb + openbox) against the fake phone: CHECK 21 → FIX → CHECK 49 "+28", close blocked mid-FIX then allowed, None → "0 apps", Alt+R, copy reached the X clipboard. Classic window run with Tk: CHECK, Rate advice, 👎 saved |
 | Quality | 286 Python tests (all run here, Tk included), 46 Rust tests, 21 UI tests |
+
+### Connection and history (2026-12-03)
+| Area | Result |
+|---|---|
+| Phone status | Fixed: the API reduced every problem to "No phone found"; now the desktop app hears "tap Allow", "offline", "USB permissions" and "pick one", with matching help on the start screen |
+| Several phones | Picker in the header (by model, from `adb devices -l`); only phones that allowed debugging can be picked |
+| Wi-Fi | Wireless debugging pair + connect, input checked before adb runs; adb's "failed to connect" (exit 0) counts as a failure |
+| History | Each CHECK's score, storage, free RAM, battery capacity and removable apps kept per phone (last 100, separate from the advisor's FIX log); chart + table |
+| Jobs | Progress {done, total} for FIX, UNDO, DEEP CLEAN; progress bar; taskbar flash when a job ends unfocused |
+| Reports | Open folder button |
+| Checked | All in the real app against the fake phone (now able to act as several phones and pair over Wi-Fi): picker with two phones, locked phone help, Wi-Fi wrong code → right code → connect → CHECK, History after FIX (21 → 49), progress "Step 5 of 20" → "20 of 20 done", attention flag set only when unfocused, Open folder via a recording xdg-open. Bugs found that way and fixed: Enter closed the Wi-Fi dialog; chart lost its gridlines; history first collided with the advisor's own "history" key |
+| Release | `v1.0.0` tag approved by the owner but refused by this session's GitHub access (HTTP 403 on tags); to be pushed from the owner's laptop or built with Actions → Release → Run workflow |
+| Quality | 305 Python tests (all run here, Tk included), 50 Rust tests, 28 UI tests |
 
 ## Not achieved / limits
 | Item | Why |
