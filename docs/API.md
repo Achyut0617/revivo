@@ -21,9 +21,14 @@ curl -H "X-Revivo-Token: $(cat .revivo/token)" http://127.0.0.1:8765/devices
 
 | Call | What it does |
 |---|---|
-| `GET /devices` | `{serial, message, adb}`: whether a phone is connected and whether ADB is installed |
+| `GET /version` | `{engine}`: the engine's version |
+| `GET /devices` | `{serial, message, adb, devices}`: the phone in use (if any), what to tell the user ("tap Allow", "offline", "pick one"), whether ADB is installed, and every attached device `{serial, state, model}` |
+| `POST /select` | `{serial}`: work on that phone when several are connected (only ones that allowed debugging) |
+| `POST /wireless/pair` | `{address, code}`: Wireless debugging pairing (IP:port and 6-digit code from "Pair device with pairing code") |
+| `POST /wireless/connect` | `{address}`: connect over Wi-Fi to the IP:port on the Wireless debugging screen; that phone becomes the one in use |
 | `POST /setup/adb` | Download Google's platform-tools into the data folder (a job) |
-| `POST /checkup` | CHECK and Advice from one read of the phone: `{report, advice, saved, text}`; the text report is saved to `reports/` |
+| `POST /checkup` | CHECK and Advice from one read of the phone: `{report, advice, saved, text, previous}`; the text report is saved to `reports/`; `previous` is this phone's last `{score, at}` |
+| `GET /history` | `{phone, points}`: every CHECK of the most recently checked phone, `{at, score, storage_pct, ram_free_pct, battery_capacity_pct, bloat}` (last 100) |
 | `POST /check` | CHECK report only |
 | `GET /advice` | Runs a CHECK, then returns findings, ranked suggestions and a `plan` you can POST to `/fix` as-is |
 | `POST /advice/feedback` | `{"action": "recompile", "accepted": false}`: tells the advisor whether a suggestion was useful |
@@ -32,7 +37,8 @@ curl -H "X-Revivo-Token: $(cat .revivo/token)" http://127.0.0.1:8765/devices
 | `POST /undo` | Restore everything FIX changed (a job) |
 | `POST /deepclean/scan` | Deletable items with sizes |
 | `POST /deepclean/clean` | `{paths}`: only paths the safety rules allow are accepted (a job) |
-| `GET /jobs/{id}` | `{status, log, results}` of a job; `status` is `running`, `done` or `error` |
-| `GET /reports` | Names of saved reports |
+| `GET /jobs/{id}` | `{status, log, results, progress}` of a job; `status` is `running`, `done` or `error`; `progress` is `{done, total}` for FIX, UNDO and DEEP CLEAN |
+| `GET /reports` | Names of saved reports (CHECK, FIX, UNDO, DEEP CLEAN) |
+| `GET /reports/{name}` | `{name, text}` of one saved report (plain `*.txt` names only) |
 
 Errors come back as `{"error": "..."}`. A missing phone is `409`.

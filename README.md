@@ -25,7 +25,8 @@ Everything is inside the installer. Python isn't needed.
 2. **Plug in** with a data cable, set USB to **File transfer**, unlock the phone and tap **Allow**.
 3. **Open Revivo.** If it says ADB isn't installed, click **Get ADB**. Revivo downloads Google's
    official platform-tools (~7 MB) once.
-4. Press **CHECK**.
+4. Press **CHECK**. If something is wrong (the phone is waiting for **Allow**, is offline, or Linux needs USB
+   permissions), the start screen says what to do.
 
 ## The four buttons
 
@@ -35,9 +36,13 @@ Everything is inside the installer. Python isn't needed.
 | **FIX** | A checklist of apps to remove and speed-ups to apply. Recommended items are already ticked. Nothing changes until you confirm. Every change is backed up first. |
 | **UNDO** | Puts back every app and setting FIX changed. |
 | **DEEP CLEAN** | Finds caches, thumbnails, logs and leftovers, shows their sizes and deletes only what you keep ticked. It never touches photos, videos, WhatsApp media, Download, Documents or Music. These deletions can't be undone. |
-| Reports | Every CHECK, FIX, UNDO and DEEP CLEAN is saved. Read them here and **Copy report** to share one. |
+| History | The score of every CHECK as a chart, plus storage, free RAM, battery capacity and removable apps over time. |
+| Reports | Every CHECK, FIX, UNDO and DEEP CLEAN is saved. Read them here, **Copy report** to share one, or **Open folder**. |
 
-Shortcuts: **Alt+C** CHECK, **Alt+F** FIX, **Alt+U** UNDO, **Alt+D** DEEP CLEAN, **Alt+R** Reports.
+Shortcuts: **Alt+C** CHECK, **Alt+F** FIX, **Alt+U** UNDO, **Alt+D** DEEP CLEAN, **Alt+H** History, **Alt+R** Reports.
+
+**No cable?** Press **Wi-Fi** (Android 11+): on the phone turn on Developer options → **Wireless debugging**, pair once
+with the 6-digit code, then connect. **Several phones plugged in?** Pick one in the header; it shows each model.
 
 **Safety rules built in:**
 - Only the main user is changed. Work profiles and second spaces are left alone.
