@@ -61,3 +61,34 @@ def test_check_history_does_not_touch_the_advisors_fix_history(setup):
     prof = json.loads(next((base / ".revivo" / "ai").glob("*.json")).read_text())
     assert len(prof["checks"]) == 2
     assert prof.get("history", []) == []
+
+
+def test_fix_job_reports_progress(setup):
+    client, _, _ = setup
+    plan = client.get("/plan", headers=H).json()
+    body = {"remove": [p["package"] for p in plan["ticked"][:2]], "restrict": [], "actions": ["anim_half"]}
+    from tests.test_api import RB
+    steps = len(RB.actions["anim_half"]["keys"]) + len(body["remove"])  # every animation key + each app
+    j = wait(client, client.post("/fix", json=body, headers=H).json()["job"])
+    assert j["progress"] == {"done": steps, "total": steps}
+    u = wait(client, client.post("/undo", headers=H).json()["job"])
+    assert u["progress"] == {"done": steps, "total": steps}
+
+
+def test_step_counts():
+    from revivo.engine.fixes import FixPlan, fix_step_count, undo_step_count
+    from tests.test_api import RB
+    assert fix_step_count(RB, FixPlan([], [], [])) == 0
+    keys = len(RB.actions["anim_half"]["keys"])
+    assert fix_step_count(RB, FixPlan(["a"], ["b"], ["anim_half", "recompile", "nope"])) == keys + 1 + 1 + 1
+    assert undo_step_count(Path("/nonexistent-dir")) == 0
+
+
+def test_jobs_without_a_total_have_no_progress(tmp_path):
+    from fastapi.testclient import TestClient
+    from revivo.api.server import create_app
+    from tests.test_api import RB, TOKEN, phone
+    c = TestClient(create_app(lambda: phone(), RB, tmp_path, TOKEN, adb_finder=lambda: None,
+                              adb_downloader=lambda log: "/x/adb"), base_url="http://127.0.0.1:8765")
+    j = wait(c, c.post("/setup/adb", headers=H).json()["job"])
+    assert "progress" not in j

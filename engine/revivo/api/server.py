@@ -28,7 +28,8 @@ from revivo.engine.ai.store import ProfileStore, device_key
 from revivo.engine.checks import run_checks
 from revivo.engine.deepclean import CleanItem, clean, is_allowed_path, removed_packages, scan
 from revivo.engine.detect import DeviceInfo, detect
-from revivo.engine.fixes import BLOCKED_HINT, DEFAULT_ACTIONS, FixPlan, StepResult, run_fixes, undo_all
+from revivo.engine.fixes import (BLOCKED_HINT, DEFAULT_ACTIONS, FixPlan, StepResult, fix_step_count, run_fixes,
+                                 undo_all, undo_step_count)
 from revivo.engine.report import format_advice, format_report, format_steps, save_report
 from revivo.engine.rulebook import Rulebook
 from revivo.engine.selection import select_packages
@@ -104,10 +105,11 @@ def create_app(adb_provider: Callable[[], object | None], rb: Rulebook, base_dir
             return _err(401, "Missing or wrong X-Revivo-Token")
         return await call_next(request)
 
-    def submit(fn, report_kind: str | None = None) -> dict:
-        """Run `fn(log)` on the worker. With `report_kind`, its steps are saved to reports/ too."""
+    def submit(fn, report_kind: str | None = None, total: int | None = None) -> dict:
+        """Run `fn(log)` on the worker. With `report_kind`, its steps are saved to reports/ too.
+        `total` = how many steps it will run, for GET /jobs progress."""
         jid = uuid.uuid4().hex[:12]
-        job = {"status": "running", "log": [], "results": None}
+        job = {"status": "running", "log": [], "results": None, "total": total}
         with lock:
             jobs[jid] = job
 
@@ -334,14 +336,14 @@ def create_app(adb_provider: Callable[[], object | None], rb: Rulebook, base_dir
                     store.save(k, prof)
             return results
 
-        return submit(go, "fix")
+        return submit(go, "fix", fix_step_count(rb, fp))
 
     @app.post("/undo")
     def undo():
         adb = adb_provider()
         if adb is None:
             return _err(409, NO_PHONE)
-        return submit(lambda log: undo_all(adb, rb, backups, log), "undo")
+        return submit(lambda log: undo_all(adb, rb, backups, log), "undo", undo_step_count(backups) or None)
 
     def brand_of(adb):
         return rb.brands.get(detect(adb, rb).brand_id)
@@ -365,14 +367,20 @@ def create_app(adb_provider: Callable[[], object | None], rb: Rulebook, base_dir
         if bad:
             return _err(400, "Not allowed to delete: " + ", ".join(bad))
         items = [CleanItem(p, 0, "") for p in body.paths]
-        return submit(lambda log: clean(adb, items, removed, brand_paths, log), "deepclean")
+        return submit(lambda log: clean(adb, items, removed, brand_paths, log), "deepclean", len(items))
 
     @app.get("/jobs/{jid}")
     def job(jid: str):
         j = jobs.get(jid)
         if j is None:
             return _err(404, "No such job")
-        return {"status": j["status"], "log": list(j["log"]), "results": j["results"]}
+        log = list(j["log"])
+        out = {"status": j["status"], "log": log, "results": j["results"]}
+        if j.get("total"):  # steps log "<name> ..." when they start
+            started = sum(1 for line in log if line.endswith(" ..."))
+            done = started if j["status"] != "running" else max(started - 1, 0)
+            out["progress"] = {"done": min(done, j["total"]), "total": j["total"]}
+        return out
 
     @app.get("/history")
     def history():

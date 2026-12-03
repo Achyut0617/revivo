@@ -98,6 +98,25 @@ def run_fixes(adb, rb, plan: FixPlan, backup_dir: Path, blocked_hint: str = BLOC
     return results
 
 
+def fix_step_count(rb, plan: FixPlan) -> int:
+    """How many steps run_fixes will run for `plan` (for a progress bar)."""
+    acts = rb.actions
+    n = len(acts["anim_half"]["keys"]) if "anim_half" in plan.actions else 0
+    n += len(plan.remove) + len(plan.restrict)
+    return n + sum(1 for a in plan.actions if acts.get(a, {}).get("kind") == "shell")
+
+
+def undo_step_count(backup_dir: Path) -> int:
+    """How many changes undo_all will try to put back."""
+    n = 0
+    for f in pending_backups(backup_dir):
+        try:
+            n += len(json.loads(f.read_text(encoding="utf-8")))
+        except (OSError, ValueError):
+            n += 1
+    return n
+
+
 def undo_all(adb, rb, backup_dir: Path, progress=lambda msg: None) -> list[StepResult]:
     acts = rb.actions
     files = pending_backups(backup_dir)
