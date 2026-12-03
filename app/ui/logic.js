@@ -230,3 +230,35 @@ export function shortWhen(at) {
   const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(at || "");
   return m ? `${+m[3]} ${MONTHS[+m[2] - 1] || m[2]}, ${m[4]}:${m[5]}` : at || "";
 }
+
+/** Extra help for the start screen, from what `adb devices` shows: {title, steps} or null. */
+export function phoneHelp(d) {
+  if (!d || d.adb === false || d.serial) return null;
+  const states = (d.devices || []).map((x) => x.state);
+  if (states.includes("unauthorized")) {
+    return { title: "Your phone is waiting for you", steps: [
+      "Unlock the phone and look for “Allow USB debugging?”. Tick “Always allow from this computer”, then Allow.",
+      "No prompt? Developer options → Revoke USB debugging authorisations, then unplug and plug in again.",
+    ] };
+  }
+  if (states.includes("no permissions")) {
+    return { title: "This computer isn't allowed to open the phone yet", steps: [
+      "Ubuntu / Debian: run  sudo apt install android-sdk-platform-tools-common  then unplug and plug in again.",
+      "Other Linux: add your user to the plugdev group and install Android udev rules, then plug in again.",
+    ] };
+  }
+  if (states.includes("offline")) {
+    return { title: "The phone is connected but not answering", steps: [
+      "Unplug and plug in again, ideally straight into the computer (no hub).",
+      "Still offline? Turn USB debugging off and on in Developer options.",
+    ] };
+  }
+  if (!states.length) {
+    return { title: "Still no phone?", steps: [
+      "Use a data cable: many charging cables have no data wires. Try another cable or port.",
+      "Pull down the notification shade on the phone and set USB to File transfer.",
+      "No cable at hand? Press Wi-Fi (Android 11 or newer).",
+    ] };
+  }
+  return null;
+}

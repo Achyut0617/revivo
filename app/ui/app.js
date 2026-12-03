@@ -2,7 +2,7 @@
 // engine's port or token. All text from the engine is inserted with textContent (no innerHTML).
 
 import {
-  KIND_LABEL, buildFixBody, cleanPaths, cleanTotal, fixConfirmText, fixSummary, phoneLine, phoneState, reportRows, scoreClass, versionText, reportLabel, newestFirst, scoreChange, plural, shortcutFor, wifiInputError, scoreLine, shortWhen,
+  KIND_LABEL, buildFixBody, cleanPaths, cleanTotal, fixConfirmText, fixSummary, phoneLine, phoneState, reportRows, scoreClass, versionText, reportLabel, newestFirst, scoreChange, plural, shortcutFor, wifiInputError, scoreLine, shortWhen, phoneHelp,
   sizeText, sortFindings, stepSummary, topApps, topSuggestions, verb,
 } from "./logic.js";
 
@@ -101,7 +101,9 @@ function applyEngine(s) {
 async function refreshPhone() {
   if (!engineReady || busy) return;
   try {
-    const p = phoneState(await invoke("devices"));
+    const d = await invoke("devices");
+    const p = phoneState(d);
+    renderHelp(phoneHelp(d));
     $("phone").textContent = p.text;
     $("phone").classList.toggle("connected", p.connected);
     $("btn-adb").hidden = !p.needsAdb;
@@ -531,6 +533,14 @@ async function doHistory() {
   } catch (err) {
     show(errorCard("History", err));
   }
+}
+
+/** Fill the start screen's help card (it is gone once another screen is shown). */
+function renderHelp(h) {
+  const box = document.getElementById("phone-help");
+  if (!box) return;
+  box.hidden = !h;
+  if (h) box.replaceChildren(el("h2", {}, h.title), el("ul", {}, h.steps.map((s) => el("li", {}, s))));
 }
 
 // ---- choosing a phone -------------------------------------------------------------------------
