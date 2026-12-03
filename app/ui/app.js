@@ -105,6 +105,7 @@ async function refreshPhone() {
     $("phone").textContent = p.text;
     $("phone").classList.toggle("connected", p.connected);
     $("btn-adb").hidden = !p.needsAdb;
+    renderPicker(p);
   } catch (err) {
     $("phone").textContent = String(err);
     $("phone").classList.remove("connected");
@@ -459,6 +460,30 @@ async function doReports() {
   }
 }
 
+// ---- choosing a phone -------------------------------------------------------------------------
+
+function renderPicker(p) {
+  const pick = $("phone-pick");
+  pick.hidden = p.choices.length === 0;
+  if (pick.hidden) return;
+  pick.replaceChildren(
+    ...(p.chosen ? [] : [el("option", { value: "" }, "Pick a phone…")]),
+    ...p.choices.map((s) => el("option", { value: s, selected: s === p.chosen }, s)),
+  );
+}
+
+async function doPick() {
+  const serial = $("phone-pick").value;
+  if (!serial) return;
+  try {
+    await invoke("select_phone", { serial });
+    show(el("p", { class: "muted" }, `Working on ${serial}. Press CHECK.`));
+  } catch (err) {
+    show(errorCard("Pick a phone", err));
+  }
+  refreshPhone();
+}
+
 // ---- ADB setup ----------------------------------------------------------------------------------
 
 async function doGetAdb() {
@@ -478,6 +503,7 @@ $("btn-undo").addEventListener("click", doUndo);
 $("btn-clean").addEventListener("click", doClean);
 $("btn-adb").addEventListener("click", doGetAdb);
 $("btn-reports").addEventListener("click", doReports);
+$("phone-pick").addEventListener("change", doPick);
 $("btn-restart").addEventListener("click", async () => {
   $("btn-restart").hidden = true;
   applyEngine({ ready: false, error: null });

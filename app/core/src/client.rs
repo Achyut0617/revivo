@@ -113,6 +113,21 @@ impl Client {
         self.call("POST", path, v)
     }
 
+    /// Work on this phone when several are connected.
+    pub fn select(&self, serial: &str) -> Result<Devices> {
+        self.post("/select", Some(&serde_json::json!({ "serial": serial })))
+    }
+
+    /// Wi-Fi debugging step 1: the address and 6-digit code from "Pair with pairing code".
+    pub fn wireless_pair(&self, address: &str, code: &str) -> Result<Paired> {
+        self.post("/wireless/pair", Some(&serde_json::json!({ "address": address, "code": code })))
+    }
+
+    /// Wi-Fi debugging step 2: the address on the Wireless debugging screen.
+    pub fn wireless_connect(&self, address: &str) -> Result<Devices> {
+        self.post("/wireless/connect", Some(&serde_json::json!({ "address": address })))
+    }
+
     pub fn version(&self) -> Result<Version> {
         self.get("/version")
     }
@@ -282,6 +297,22 @@ mod tests {
         for bad in ["", ".txt", "../token", "a/b.txt", "a.json", "a b.txt"] {
             assert!(matches!(c.report(bad), Err(ClientError::BadResponse(_))), "{bad}");
         }
+    }
+
+    #[test]
+    fn select_and_wireless_send_json() {
+        let (c, rx) = one(200, r#"{"serial":"B","message":"Connected (B)","devices":[]}"#);
+        assert_eq!(c.select("B").unwrap().serial.as_deref(), Some("B"));
+        let req = rx.recv().unwrap();
+        assert!(req.starts_with("POST /select "));
+        assert!(req.ends_with(r#"{"serial":"B"}"#));
+        let (c, rx) = one(200, r#"{"ok":true,"message":"Successfully paired"}"#);
+        assert!(c.wireless_pair("192.168.1.5:37011", "123456").unwrap().ok);
+        assert!(rx.recv().unwrap().contains(r#""code":"123456""#));
+        let (c, rx) = one(400, r#"{"error":"failed to connect to 1.2.3.4:5"}"#);
+        let e = c.wireless_connect("1.2.3.4:5").unwrap_err().to_string();
+        assert!(e.contains("failed to connect"), "{e}");
+        assert!(rx.recv().unwrap().starts_with("POST /wireless/connect "));
     }
 
     #[test]

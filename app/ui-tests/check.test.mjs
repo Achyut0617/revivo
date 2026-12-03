@@ -62,9 +62,9 @@ test("findings high first, suggestions keep engine ranking", () => {
 
 test("phone state asks for ADB only when the engine says it is missing", () => {
   assert.deepEqual(phoneState({ serial: null, message: "ADB is not installed yet.", adb: false }),
-    { text: "ADB is not installed yet.", connected: false, needsAdb: true });
+    { text: "ADB is not installed yet.", connected: false, needsAdb: true, choices: [], chosen: "" });
   assert.deepEqual(phoneState({ serial: "abc", message: "Connected (abc)", adb: true }),
-    { text: "Connected (abc)", connected: true, needsAdb: false });
+    { text: "Connected (abc)", connected: true, needsAdb: false, choices: [], chosen: "abc" });
   assert.equal(phoneState({ serial: null, message: "No phone" }).needsAdb, false); // older engine
 });
 
@@ -80,4 +80,14 @@ test("plural counts read right", () => {
   assert.equal(plural(1, "item"), "1 item");
   assert.equal(plural(2, "speed-up"), "2 speed-ups");
   assert.equal(plural(0, "app"), "0 apps");
+});
+
+test("phone picker lists only ready phones, and only when there are two or more", () => {
+  const two = { serial: null, message: "2 phones connected.", adb: true, devices: [
+    { serial: "A", state: "device" }, { serial: "B", state: "device" }, { serial: "C", state: "unauthorized" }] };
+  assert.deepEqual(phoneState(two).choices, ["A", "B"]);
+  assert.equal(phoneState(two).chosen, "");
+  assert.equal(phoneState({ ...two, serial: "B" }).chosen, "B");
+  const one = { serial: "A", message: "Connected (A)", devices: [{ serial: "A", state: "device" }, { serial: "C", state: "offline" }] };
+  assert.deepEqual(phoneState(one).choices, []);
 });

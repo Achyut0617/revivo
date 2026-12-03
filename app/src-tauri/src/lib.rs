@@ -215,6 +215,21 @@ async fn reports(state: State<'_, AppState>) -> Result<Vec<String>, String> {
 }
 
 #[tauri::command]
+async fn select_phone(state: State<'_, AppState>, serial: String) -> Result<Devices, String> {
+    blocking(&state, move |c| c.select(&serial).map_err(|e| e.to_string())).await
+}
+
+#[tauri::command]
+async fn wireless_pair(state: State<'_, AppState>, address: String, code: String) -> Result<Paired, String> {
+    blocking(&state, move |c| c.wireless_pair(address.trim(), code.trim()).map_err(|e| e.to_string())).await
+}
+
+#[tauri::command]
+async fn wireless_connect(state: State<'_, AppState>, address: String) -> Result<Devices, String> {
+    blocking(&state, move |c| c.wireless_connect(address.trim()).map_err(|e| e.to_string())).await
+}
+
+#[tauri::command]
 async fn report_text(state: State<'_, AppState>, name: String) -> Result<ReportText, String> {
     blocking(&state, move |c| c.report(&name).map_err(|e| e.to_string())).await
 }
@@ -253,7 +268,10 @@ pub fn run() {
             deepclean_scan,
             deepclean_clean,
             reports,
-            report_text
+            report_text,
+            select_phone,
+            wireless_pair,
+            wireless_connect
         ])
         .build(tauri::generate_context!())
         .expect("error while building Revivo");

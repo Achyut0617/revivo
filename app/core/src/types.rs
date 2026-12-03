@@ -27,6 +27,23 @@ pub struct Devices {
     pub message: String,
     #[serde(default = "yes")]
     pub adb: bool,
+    /// Every attached device and its state (`device`, `unauthorized`, ...); empty on older engines.
+    #[serde(default)]
+    pub devices: Vec<AttachedDevice>,
+}
+
+/// One row of `adb devices`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AttachedDevice {
+    pub serial: String,
+    pub state: String,
+}
+
+/// `POST /wireless/pair`
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Paired {
+    pub ok: bool,
+    pub message: String,
 }
 
 /// One app FIX can remove or restrict (`selection.Candidate`).
@@ -229,6 +246,13 @@ mod tests {
         assert!(none.adb, "older engines don't send adb; assume it is there");
         let no_adb: Devices = serde_json::from_str(r#"{"serial": null, "message": "ADB is not installed", "adb": false}"#).unwrap();
         assert!(!no_adb.adb);
+        assert!(no_adb.devices.is_empty());
+        let two: Devices = serde_json::from_str(
+            r#"{"serial": null, "message": "2 phones connected.", "adb": true,
+                "devices": [{"serial": "A", "state": "device"}, {"serial": "B", "state": "unauthorized"}]}"#,
+        )
+        .unwrap();
+        assert_eq!(two.devices[1], AttachedDevice { serial: "B".into(), state: "unauthorized".into() });
     }
 
     #[test]

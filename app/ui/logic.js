@@ -149,7 +149,15 @@ export function cleanPaths(items, picked) {
 /** What the header shows for `GET /devices`: text, whether a phone is connected, and whether
  *  ADB still has to be downloaded (older engines send no `adb` field: assume it is there). */
 export function phoneState(d) {
-  return { text: d.message, connected: Boolean(d.serial), needsAdb: d.adb === false };
+  const choices = (d.devices || []).filter((x) => x.state === "device").map((x) => x.serial);
+  return {
+    text: d.message,
+    connected: Boolean(d.serial),
+    needsAdb: d.adb === false,
+    /** Phones that can be picked; the header shows a picker only when there is more than one. */
+    choices: choices.length > 1 ? choices : [],
+    chosen: d.serial || "",
+  };
 }
 
 /** Footer text for {app, engine} versions; `mismatch` when both are known and differ. */

@@ -100,3 +100,4 @@ pre.report { max-height: none; white-space: pre-wrap; }
 .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .card-head h2 { margin: 0 0 6px; }
 .all-none { display: flex; gap: 6px; }
+select.small { font: inherit; font-size: 13px; padding: 3px 6px; border-radius: 6px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
