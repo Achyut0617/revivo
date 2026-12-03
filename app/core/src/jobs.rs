@@ -6,7 +6,7 @@ use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use crate::client::{Client, ClientError};
-use crate::types::{Job, JobStatus};
+use crate::types::{Job, JobStatus, Progress};
 
 /// Anything that can fetch a job by id (the real client, or a script in tests).
 pub trait JobSource {
@@ -55,7 +55,19 @@ impl Default for Poll {
 /// Poll until the job is `done` or `error`. `on_line` gets every new log line once, in order.
 /// A finished job with status `error` is returned as `Ok` — the UI shows its log and results.
 pub fn wait_job(src: &dyn JobSource, id: &str, poll: Poll, on_line: &mut dyn FnMut(&str)) -> Result<Job, JobError> {
+    wait_job_with_progress(src, id, poll, on_line, &mut |_| {})
+}
+
+/// Like [`wait_job`], and also calls `on_progress` whenever the step count changes.
+pub fn wait_job_with_progress(
+    src: &dyn JobSource,
+    id: &str,
+    poll: Poll,
+    on_line: &mut dyn FnMut(&str),
+    on_progress: &mut dyn FnMut(Progress),
+) -> Result<Job, JobError> {
     let start = Instant::now();
+    let mut last: Option<Progress> = None;
     let mut seen = 0usize;
     let mut misses = 0u32;
     loop {
@@ -69,6 +81,10 @@ pub fn wait_job(src: &dyn JobSource, id: &str, poll: Poll, on_line: &mut dyn FnM
                     on_line(line);
                 }
                 seen = job.log.len();
+                if job.progress.is_some() && job.progress != last {
+                    last = job.progress;
+                    on_progress(job.progress.unwrap());
+                }
                 if job.status != JobStatus::Running {
                     return Ok(job);
                 }
@@ -102,7 +118,22 @@ mod tests {
     }
 
     fn job(status: JobStatus, log: &[&str]) -> Result<Job, ClientError> {
-        Ok(Job { status, log: log.iter().map(|s| s.to_string()).collect(), results: Some(vec![]) })
+        Ok(Job { status, log: log.iter().map(|s| s.to_string()).collect(), results: Some(vec![]), progress: None })
+    }
+
+    fn at(status: JobStatus, done: u32, total: u32) -> Result<Job, ClientError> {
+        let mut j = job(status, &[]).unwrap();
+        j.progress = Some(Progress { done, total });
+        Ok(j)
+    }
+
+    #[test]
+    fn progress_is_reported_once_per_change() {
+        use JobStatus::*;
+        let s = Script(RefCell::new(vec![job(Running, &[]), at(Running, 0, 3), at(Running, 0, 3), at(Running, 2, 3), at(Done, 3, 3)]));
+        let mut seen = vec![];
+        wait_job_with_progress(&s, "x", fast(), &mut |_| {}, &mut |p| seen.push((p.done, p.total))).unwrap();
+        assert_eq!(seen, [(0, 3), (2, 3), (3, 3)]);
     }
 
     fn fast() -> Poll {

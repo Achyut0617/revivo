@@ -125,3 +125,5 @@ table.history td { padding: 6px 8px; border-bottom: 1px solid var(--line); }
 table.history .num { text-align: right; font-variant-numeric: tabular-nums; }
 table.history th:not(:first-child) { text-align: right; }
 td.good { color: var(--good); } td.ok { color: var(--ok); } td.bad { color: var(--bad); }
+.job-bar { width: 100%; height: 8px; margin: 4px 0 10px; accent-color: var(--accent); }
+.job-count { font-size: 13px; }

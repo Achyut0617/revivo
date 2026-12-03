@@ -246,11 +246,16 @@ listen("job-log", (e) => {
 });
 
 /** Run a FIX / UNDO / clean command, showing its log live, then its step results. */
+let progressSink = null;
+
 async function runJob(title, label, cmd, args) {
   const log = el("pre", { class: "log" });
-  const card = el("section", { class: "card" }, el("h2", {}, title), log);
+  const bar = el("progress", { class: "job-bar", max: 1, value: 0, hidden: true, "aria-label": `${title} progress` });
+  const count = el("span", { class: "muted job-count" });
+  const card = el("section", { class: "card" }, el("div", { class: "card-head" }, el("h2", {}, title), count), bar, log);
   show(card);
   logSink = log;
+  progressSink = { bar, count };
   setBusy(label);
   try {
     const job = await invoke(cmd, args);
@@ -272,9 +277,20 @@ async function runJob(title, label, cmd, args) {
     card.append(el("p", { class: "warn" }, String(err)));
   } finally {
     logSink = null;
+    progressSink = null;
     setBusy("");
   }
 }
+
+listen("job-progress", (e) => {
+  if (!progressSink) return;
+  const { done, total } = e.payload;
+  progressSink.bar.hidden = false;
+  progressSink.bar.max = total;
+  progressSink.bar.value = done;
+  progressSink.count.textContent = `Step ${Math.min(done + 1, total)} of ${total}`;
+  if (done >= total) progressSink.count.textContent = `${total} of ${total} done`;
+});
 
 // ---- FIX ----------------------------------------------------------------------------------------
 

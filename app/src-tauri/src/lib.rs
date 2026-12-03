@@ -8,7 +8,7 @@ use std::sync::Mutex;
 use revivo_core::client::Client;
 use revivo_core::config::{locate_engine_here, DEFAULT_PORT};
 use revivo_core::engine::{Engine, START_TIMEOUT};
-use revivo_core::jobs::{wait_job, Poll};
+use revivo_core::jobs::{wait_job_with_progress, Poll};
 use revivo_core::types::*;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, RunEvent, State, WindowEvent};
@@ -94,9 +94,18 @@ where
     let out = match c {
         Ok(c) => tauri::async_runtime::spawn_blocking(move || {
             let job = start(&c).map_err(|e| e.to_string())?;
-            wait_job(&c, &job.job, Poll::default(), &mut |line| {
-                let _ = app.emit("job-log", JobLine { line });
-            })
+            let progress_app = app.clone();
+            wait_job_with_progress(
+                &c,
+                &job.job,
+                Poll::default(),
+                &mut |line| {
+                    let _ = app.emit("job-log", JobLine { line });
+                },
+                &mut |p| {
+                    let _ = progress_app.emit("job-progress", p);
+                },
+            )
             .map_err(|e| e.to_string())
         })
         .await

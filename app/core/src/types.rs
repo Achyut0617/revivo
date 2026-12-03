@@ -221,6 +221,16 @@ pub struct Job {
     pub log: Vec<String>,
     #[serde(default)]
     pub results: Option<Vec<StepResult>>,
+    /// Step N of M, when the engine knows how many steps the job has.
+    #[serde(default)]
+    pub progress: Option<Progress>,
+}
+
+/// `done` of `total` steps finished.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Progress {
+    pub done: u32,
+    pub total: u32,
 }
 
 /// One deletable item from `POST /deepclean/scan`.
