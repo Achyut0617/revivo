@@ -2,7 +2,7 @@
 // engine's port or token. All text from the engine is inserted with textContent (no innerHTML).
 
 import {
-  KIND_LABEL, buildFixBody, cleanPaths, cleanTotal, fixConfirmText, fixSummary, phoneLine, phoneState, reportRows, scoreClass, versionText, reportLabel, newestFirst, scoreChange, plural, shortcutFor, wifiInputError,
+  KIND_LABEL, buildFixBody, cleanPaths, cleanTotal, fixConfirmText, fixSummary, phoneLine, phoneState, reportRows, scoreClass, versionText, reportLabel, newestFirst, scoreChange, plural, shortcutFor, wifiInputError, scoreLine, shortWhen,
   sizeText, sortFindings, stepSummary, topApps, topSuggestions, verb,
 } from "./logic.js";
 
@@ -460,6 +460,61 @@ async function doReports() {
   }
 }
 
+// ---- HISTORY ----------------------------------------------------------------------------------
+
+/** An SVG element (el() makes HTML ones). */
+function svg(tag, attrs = {}, ...kids) {
+  const e = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  for (const kid of kids.flat(Infinity)) if (kid) e.append(kid);
+  return e;
+}
+
+function scoreChart(points) {
+  const W = 640, H = 200, PAD = 22;
+  const line = scoreLine(points, W, H, PAD);
+  const grid = [100, 50, 0].map((v) => {
+    const y = PAD + ((100 - v) * (H - 2 * PAD)) / 100;
+    return [svg("line", { x1: PAD, x2: W - PAD, y1: y, y2: y, class: "grid" }),
+      svg("text", { x: 2, y: y + 4, class: "axis" }, String(v))];
+  });
+  const dots = line.map(([x, y, p]) =>
+    svg("circle", { cx: x, cy: y, r: 4, class: `dot ${scoreClass(p.score)}` },
+      svg("title", {}, `${shortWhen(p.at)} · score ${p.score}`)));
+  return svg("svg", { viewBox: `0 0 ${W} ${H}`, class: "chart", role: "img",
+    "aria-label": `Score over ${line.length} checks` },
+    grid,
+    line.length > 1 ? svg("polyline", { points: line.map(([x, y]) => `${x},${y}`).join(" "), class: "line" }) : null,
+    dots);
+}
+
+const pct = (v) => (typeof v === "number" ? `${Math.round(v)}%` : "–");
+
+async function doHistory() {
+  try {
+    const h = await invoke("history");
+    if (!h.points.length) {
+      return show(el("section", { class: "card" }, el("h2", {}, "History"),
+        el("p", { class: "muted" }, "Run CHECK on a phone first. Every CHECK adds a point here, so you can see FIX helping over time.")));
+    }
+    const rows = [...h.points].reverse().map((p) =>
+      el("tr", {}, el("td", {}, shortWhen(p.at)), el("td", { class: `num ${scoreClass(p.score)}` }, p.score ?? "–"),
+        el("td", { class: "num" }, pct(p.storage_pct)), el("td", { class: "num" }, pct(p.ram_free_pct)),
+        el("td", { class: "num" }, pct(p.battery_capacity_pct)), el("td", { class: "num" }, p.bloat)));
+    show(
+      el("section", { class: "card" },
+        el("h2", {}, `Score over time (${plural(h.points.length, "check")})`), scoreChart(h.points)),
+      el("section", { class: "card" },
+        el("table", { class: "history" },
+          el("thead", {}, el("tr", {}, ...["When", "Score", "Storage used", "RAM free", "Battery capacity", "Removable apps"]
+            .map((t) => el("th", {}, t)))),
+          el("tbody", {}, rows))),
+    );
+  } catch (err) {
+    show(errorCard("History", err));
+  }
+}
+
 // ---- choosing a phone -------------------------------------------------------------------------
 
 function renderPicker(p) {
@@ -548,6 +603,7 @@ $("btn-undo").addEventListener("click", doUndo);
 $("btn-clean").addEventListener("click", doClean);
 $("btn-adb").addEventListener("click", doGetAdb);
 $("btn-reports").addEventListener("click", doReports);
+$("btn-history").addEventListener("click", doHistory);
 $("phone-pick").addEventListener("change", doPick);
 $("btn-wifi").addEventListener("click", openWifi);
 $("wifi-pair").addEventListener("click", wifiPair);

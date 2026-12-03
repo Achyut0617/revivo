@@ -230,6 +230,11 @@ async fn wireless_connect(state: State<'_, AppState>, address: String) -> Result
 }
 
 #[tauri::command]
+async fn history(state: State<'_, AppState>) -> Result<History, String> {
+    blocking(&state, |c| c.history().map_err(|e| e.to_string())).await
+}
+
+#[tauri::command]
 async fn report_text(state: State<'_, AppState>, name: String) -> Result<ReportText, String> {
     blocking(&state, move |c| c.report(&name).map_err(|e| e.to_string())).await
 }
@@ -271,7 +276,8 @@ pub fn run() {
             report_text,
             select_phone,
             wireless_pair,
-            wireless_connect
+            wireless_connect,
+            history
         ])
         .build(tauri::generate_context!())
         .expect("error while building Revivo");

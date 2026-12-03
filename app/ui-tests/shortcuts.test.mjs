@@ -6,6 +6,7 @@ import { shortcutFor } from "../ui/logic.js";
 const key = (code, mods = {}) => ({ code, key: code.slice(3).toLowerCase(), altKey: true, ...mods });
 
 test("Alt+letter maps to the main buttons", () => {
+  assert.equal(shortcutFor(key("KeyH")), "btn-history");
   assert.equal(shortcutFor(key("KeyC")), "btn-check");
   assert.equal(shortcutFor(key("KeyF")), "btn-fix");
   assert.equal(shortcutFor(key("KeyU")), "btn-undo");

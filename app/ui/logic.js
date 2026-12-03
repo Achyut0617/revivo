@@ -195,7 +195,7 @@ export function scoreChange(score, previous) {
   return { text: `${d > 0 ? "+" : "−"}${Math.abs(d)} since ${when}`, cls: d > 0 ? "good" : "bad" };
 }
 
-const SHORTCUTS = { c: "btn-check", f: "btn-fix", u: "btn-undo", d: "btn-clean", r: "btn-reports" };
+const SHORTCUTS = { c: "btn-check", f: "btn-fix", u: "btn-undo", d: "btn-clean", r: "btn-reports", h: "btn-history" };
 
 /** Button id for an Alt+letter key press (no Ctrl/Meta/Shift), else null. */
 export function shortcutFor(e) {
@@ -210,4 +210,22 @@ export function wifiInputError(address, code) {
   if (!/^[A-Za-z0-9][A-Za-z0-9.-]*:\d{1,5}$/.test(a)) return "Type the IP address and port, like 192.168.1.5:37011.";
   if (code !== undefined && !/^\d{6}$/.test((code || "").trim())) return "The pairing code has 6 digits.";
   return "";
+}
+
+/** Chart coordinates for the score line: one [x, y, point] per CHECK that has a score, spread evenly
+ *  across `w`, with 100 at the top and 0 at the bottom inside `pad`. */
+export function scoreLine(points, w, h, pad = 16) {
+  const pts = (points || []).filter((p) => typeof p.score === "number");
+  const span = Math.max(pts.length - 1, 1);
+  return pts.map((p, i) => {
+    const x = pts.length === 1 ? w / 2 : pad + (i * (w - 2 * pad)) / span;
+    const y = pad + ((100 - Math.max(0, Math.min(100, p.score))) * (h - 2 * pad)) / 100;
+    return [Math.round(x * 10) / 10, Math.round(y * 10) / 10, p];
+  });
+}
+
+/** "3 Dec, 10:15" from "2026-12-03T10:15:00". */
+export function shortWhen(at) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(at || "");
+  return m ? `${+m[3]} ${MONTHS[+m[2] - 1] || m[2]}, ${m[4]}:${m[5]}` : at || "";
 }

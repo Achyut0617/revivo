@@ -128,6 +128,10 @@ impl Client {
         self.post("/wireless/connect", Some(&serde_json::json!({ "address": address })))
     }
 
+    pub fn history(&self) -> Result<History> {
+        self.get("/history")
+    }
+
     pub fn version(&self) -> Result<Version> {
         self.get("/version")
     }

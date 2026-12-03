@@ -110,3 +110,18 @@ select.small { font: inherit; font-size: 13px; padding: 3px 6px; border-radius: 
 .wifi-status { min-height: 1.2em; margin: 0 0 10px; }
 .wifi-status.good { color: var(--good); }
 .wifi-status.bad { color: var(--bad); }
+.actions .quiet-2 { font-weight: 500; }
+.chart { width: 100%; height: auto; display: block; }
+.chart .grid { stroke: var(--line); stroke-width: 1; }
+.chart .axis { fill: var(--muted); font-size: 11px; }
+.chart .line { fill: none; stroke: var(--accent, var(--good)); stroke-width: 2.5; stroke-linejoin: round; }
+.chart .dot { fill: var(--card); stroke-width: 2.5; stroke: var(--muted); }
+.chart .dot.good { stroke: var(--good); }
+.chart .dot.ok { stroke: var(--ok); }
+.chart .dot.bad { stroke: var(--bad); }
+table.history { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.history th { text-align: left; color: var(--muted); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+table.history td { padding: 6px 8px; border-bottom: 1px solid var(--line); }
+table.history .num { text-align: right; font-variant-numeric: tabular-nums; }
+table.history th:not(:first-child) { text-align: right; }
+td.good { color: var(--good); } td.ok { color: var(--ok); } td.bad { color: var(--bad); }

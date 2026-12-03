@@ -7,6 +7,25 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+/// `GET /history`: the latest-checked phone's CHECKs over time (`phone` is None before any CHECK).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct History {
+    pub phone: Option<String>,
+    pub points: Vec<HistoryPoint>,
+}
+
+/// One CHECK's numbers; any of them can be missing when the phone didn't report it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct HistoryPoint {
+    pub at: String,
+    pub score: Option<i64>,
+    pub storage_pct: Option<f64>,
+    pub ram_free_pct: Option<f64>,
+    pub battery_capacity_pct: Option<f64>,
+    #[serde(default)]
+    pub bloat: i64,
+}
+
 /// `GET /reports/{name}`
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ReportText {
@@ -253,6 +272,23 @@ mod tests {
         )
         .unwrap();
         assert_eq!(two.devices[1], AttachedDevice { serial: "B".into(), state: "unauthorized".into() });
+    }
+
+    #[test]
+    fn history_points_allow_gaps() {
+        let h: History = serde_json::from_str(
+            r#"{"phone": "xiaomi-21091116AI", "points": [
+                {"at": "2026-12-01T10:00:00", "score": 21, "storage_pct": 91, "ram_free_pct": 13,
+                 "battery_capacity_pct": 46, "bloat": 14},
+                {"at": "2026-12-02T10:00:00", "score": 49, "storage_pct": null, "ram_free_pct": null,
+                 "battery_capacity_pct": null}]}"#,
+        )
+        .unwrap();
+        assert_eq!(h.points[0].storage_pct, Some(91.0));
+        assert_eq!(h.points[1].storage_pct, None);
+        assert_eq!(h.points[1].bloat, 0);
+        let none: History = serde_json::from_str(r#"{"phone": null, "points": []}"#).unwrap();
+        assert!(none.phone.is_none() && none.points.is_empty());
     }
 
     #[test]
