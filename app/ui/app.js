@@ -465,7 +465,9 @@ async function doReports() {
     show(
       el("section", { class: "card" },
         el("h2", {}, `Saved reports (${names.length})`),
-        dir ? el("p", { class: "muted saved" }, `Folder: ${dir}/reports`) : null,
+        dir ? el("div", { class: "saved-row" }, el("p", { class: "muted saved" }, `Folder: ${dir}/reports`),
+          el("button", { class: "small", onclick: () => invoke("open_data_folder", { sub: "reports" })
+            .catch((err) => ask("Open folder", String(err), "OK", false, true)) }, "Open folder")) : null,
         names.length
           ? el("ul", { class: "plain reports" },
               names.map((n) => el("li", {}, el("button", { class: "link", onclick: () => openReport(n) }, reportLabel(n)))))

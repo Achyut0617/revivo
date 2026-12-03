@@ -238,6 +238,23 @@ async fn wireless_connect(state: State<'_, AppState>, address: String) -> Result
     blocking(&state, move |c| c.wireless_connect(address.trim()).map_err(|e| e.to_string())).await
 }
 
+/// Show the data folder (or one of its subfolders: "reports", "backups") in the file manager.
+#[tauri::command]
+fn open_data_folder(state: State<'_, AppState>, sub: Option<String>) -> Result<(), String> {
+    let base = state.engine.lock().unwrap().as_ref().map(|e| e.base().to_path_buf()).ok_or("The engine isn't running.")?;
+    let dir = match sub.as_deref() {
+        None => base,
+        Some(s @ ("reports" | "backups")) => base.join(s),
+        Some(_) => return Err("Unknown folder.".into()),
+    };
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    std::process::Command::new(revivo_core::config::folder_opener())
+        .arg(&dir)
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| format!("Could not open {}: {e}", dir.display()))
+}
+
 #[tauri::command]
 async fn history(state: State<'_, AppState>) -> Result<History, String> {
     blocking(&state, |c| c.history().map_err(|e| e.to_string())).await
@@ -286,7 +303,8 @@ pub fn run() {
             select_phone,
             wireless_pair,
             wireless_connect,
-            history
+            history,
+            open_data_folder
         ])
         .build(tauri::generate_context!())
         .expect("error while building Revivo");

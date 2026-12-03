@@ -31,6 +31,17 @@ pub fn engine_exe_name() -> &'static str {
     engine_exe_names()[1]
 }
 
+/// The program that shows a folder in the system file manager.
+pub fn folder_opener() -> &'static str {
+    if cfg!(windows) {
+        "explorer"
+    } else if cfg!(target_os = "macos") {
+        "open"
+    } else {
+        "xdg-open"
+    }
+}
+
 /// Per-user folder for Revivo's data: `%LOCALAPPDATA%\Revivo` (Windows),
 /// `~/Library/Application Support/Revivo` (macOS), `$XDG_DATA_HOME/revivo` or
 /// `~/.local/share/revivo` (Linux and others). `None` if the environment names no home.
@@ -214,6 +225,18 @@ mod tests {
         let h = t.path().join("home");
         let env = env_of(&[("HOME", h.to_str().unwrap()), ("LOCALAPPDATA", h.to_str().unwrap())]);
         assert_eq!(locate_engine(Some(t.path()), None, &env).unwrap().base, t.path());
+    }
+
+    #[test]
+    fn folder_opener_per_os() {
+        let o = folder_opener();
+        if cfg!(windows) {
+            assert_eq!(o, "explorer");
+        } else if cfg!(target_os = "macos") {
+            assert_eq!(o, "open");
+        } else {
+            assert_eq!(o, "xdg-open");
+        }
     }
 
     #[test]
