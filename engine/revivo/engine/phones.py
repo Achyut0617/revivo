@@ -5,7 +5,10 @@ import re
 import threading
 from typing import Callable
 
-from .adb import Adb
+from .adb import Adb, CmdResult, _run
+
+ADDRESS = re.compile(r"[A-Za-z0-9][A-Za-z0-9.\-]{0,252}:\d{1,5}")
+PAIR_CODE = re.compile(r"\d{6}")
 
 NO_PHONE = "No phone found. Connect USB and turn on USB debugging."
 STATE_HELP = {
@@ -54,3 +57,36 @@ class Phones:
         with self._lock:
             serial, _ = phone_status(devs, self.chosen)
         return Adb(path, serial) if path and serial else None
+
+    def select(self, serial: str) -> bool:
+        """Work on `serial` from now on; False if no ready phone has that serial."""
+        _, devs = self._list()
+        if (serial, "device") not in devs:
+            return False
+        with self._lock:
+            self.chosen = serial
+        return True
+
+    def pair(self, address: str, code: str) -> CmdResult:
+        """`adb pair` with the address and 6-digit code from Wireless debugging → Pair with code."""
+        if not ADDRESS.fullmatch(address or "") or not PAIR_CODE.fullmatch(code or ""):
+            return CmdResult(False, "Use the IP address:port and 6-digit code shown under 'Pair with pairing code'.")
+        path = self.find()
+        if not path:
+            return CmdResult(False, "ADB is not installed yet.")
+        r = _run([path, "pair", address, code], 30)
+        return CmdResult(r.ok and "Successfully paired" in r.out, r.out or "No answer from adb pair.")
+
+    def connect(self, address: str) -> CmdResult:
+        """`adb connect` to the IP address:port shown on the Wireless debugging screen; picks that phone."""
+        if not ADDRESS.fullmatch(address or ""):
+            return CmdResult(False, "Use the IP address:port shown on the Wireless debugging screen.")
+        path = self.find()
+        if not path:
+            return CmdResult(False, "ADB is not installed yet.")
+        r = _run([path, "connect", address], 30)
+        ok = "connected to" in r.out and "failed" not in r.out.lower()  # adb exits 0 even when it fails
+        if ok:
+            with self._lock:
+                self.chosen = address
+        return CmdResult(ok, r.out or "No answer from adb connect.")

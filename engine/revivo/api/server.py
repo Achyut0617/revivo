@@ -165,6 +165,32 @@ def create_app(adb_provider: Callable[[], object | None], rb: Rulebook, base_dir
         serial = getattr(adb, "serial", None)
         return {"serial": serial, "message": f"Connected ({serial})", "adb": True}
 
+    @app.post("/select")
+    def select(body: dict):
+        """Pick which of several connected phones to work on: {"serial": "..."}."""
+        if phones is None:
+            return _err(501, "This engine can't switch phones.")
+        serial = body.get("serial") if isinstance(body, dict) else None
+        if not isinstance(serial, str) or not phones.select(serial):
+            return _err(404, "That phone isn't connected (or not allowed yet).")
+        return phones.status()
+
+    @app.post("/wireless/pair")
+    def wireless_pair(body: dict):
+        """Wi-Fi debugging, step 1: {"address": "192.168.1.5:37011", "code": "123456"}."""
+        if phones is None:
+            return _err(501, "This engine can't use Wi-Fi debugging.")
+        r = phones.pair(str(body.get("address", "")), str(body.get("code", "")))
+        return {"ok": True, "message": r.out} if r.ok else _err(400, r.out)
+
+    @app.post("/wireless/connect")
+    def wireless_connect(body: dict):
+        """Wi-Fi debugging, step 2: {"address": "192.168.1.5:5555"}; that phone becomes the chosen one."""
+        if phones is None:
+            return _err(501, "This engine can't use Wi-Fi debugging.")
+        r = phones.connect(str(body.get("address", "")))
+        return {**phones.status(), "ok": True} if r.ok else _err(400, r.out)
+
     @app.post("/setup/adb")
     def setup_adb():
         """Download Google's platform-tools into the data folder (a job, like FIX)."""
